@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.app.schemas.orders import OrderPreviewRead
+
 
 AgentAction = Literal[
     "order",
@@ -60,4 +62,5 @@ class GenieChatResponse(BaseModel):
     awaiting_approval: bool = False
     confirmation_id: UUID | None = None
     order_id: UUID | None = None
+    preview: OrderPreviewRead | None = None
     trace: list[dict[str, object]] = Field(default_factory=list)

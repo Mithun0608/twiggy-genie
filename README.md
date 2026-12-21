@@ -297,8 +297,18 @@ npm install
 npm run dev
 ```
 
-The initial app is available at <http://localhost:3000>. It is a starter page,
-not the complete product UI.
+The app is available at <http://localhost:3000>. Signup, login, Genie chat,
+profile, order history, and order tracking are available from the responsive
+dashboard.
+
+Set `BACKEND_API_URL` for a non-local API before building or starting Next.js;
+the Next rewrite forwards `/api/*` requests to that FastAPI origin. The browser
+stores only the signed bearer token and calls the authenticated profile, cart,
+Genie, and order routes through this same origin. Genie natural-language chat
+also requires a valid `OPENAI_API_KEY` in the backend environment. Without it,
+the backend returns an explanatory chat error; the UI does not invent an agent
+reply. Saved addresses do not include delivery coordinates, so the cart asks
+for latitude and longitude before creating a route estimate and order preview.
 
 ## Basic checks
 

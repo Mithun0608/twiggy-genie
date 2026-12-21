@@ -69,5 +69,6 @@ async def chat(
         awaiting_approval=bool(result.get("awaiting_approval")),
         confirmation_id=UUID(str(confirmation_id)) if confirmation_id else None,
         order_id=UUID(str(order_id)) if order_id else None,
+        preview=result.get("preview"),
         trace=result.get("trace", []),
     )

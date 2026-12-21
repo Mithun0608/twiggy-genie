@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./overrides.css";
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie",
-  description: "Order food from any AI assistant, over MCP.",
+  title: "Twiggy Genie — good food, thoughtfully found",
+  description: "Discover real menus, chat with Genie, and stay in control of every order.",
 };
 
 export default function RootLayout({
