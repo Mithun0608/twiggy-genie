@@ -38,7 +38,7 @@ def upgrade() -> None:
             INSERT INTO order_events
                 (id, order_id, event_type, details, actor_user_id, created_at)
             SELECT
-                (md5(orders.id::text || ':lifecycle-baseline'))::uuid,
+                (md5(orders.id::text || '\\:lifecycle-baseline'))::uuid,
                 orders.id,
                 'status_transition',
                 json_build_object(
@@ -66,7 +66,7 @@ def upgrade() -> None:
             INSERT INTO audit_logs
                 (id, actor_user_id, action, entity_type, entity_id, details, created_at)
             SELECT
-                (md5(orders.id::text || ':lifecycle-audit'))::uuid,
+                (md5(orders.id::text || '\\:lifecycle-audit'))::uuid,
                 NULL,
                 'order.status_transition',
                 'order',
