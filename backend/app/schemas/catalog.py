@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SourceType = Literal["official", "synthetic"]
-DietaryClassification = Literal["vegetarian", "non_vegetarian"]
+DietaryClassification = Literal["vegetarian", "eggetarian", "non_vegetarian"]
 EggClassification = Literal["egg_free", "contains_egg"]
 SpiceLevel = Literal["mild", "medium", "hot"]
 
@@ -100,6 +100,8 @@ class DishImportRecord(ImportRecord):
             self.egg_classification != "egg_free" or has_egg_allergen
         ):
             raise ValueError("vegetarian dishes must be egg-free and must not list egg as an allergen")
+        if self.dietary_classification == "eggetarian" and self.egg_classification != "contains_egg":
+            raise ValueError("eggetarian dishes must be explicitly classified as containing egg")
         if self.egg_classification == "contains_egg" and not has_egg_allergen:
             raise ValueError("dishes classified as containing egg must list egg as an allergen")
         if self.egg_classification == "egg_free" and has_egg_allergen:

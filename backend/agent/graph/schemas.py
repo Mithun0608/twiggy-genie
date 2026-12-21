@@ -29,7 +29,7 @@ class GenieIntent(BaseModel):
     quantity: int = Field(default=1, ge=1, le=99)
     budget: Decimal | None = Field(default=None, ge=0, le=1_000_000)
     maximum_delivery_eta_minutes: int | None = Field(default=None, ge=1, le=1440)
-    dietary_classification: Literal["vegetarian", "non_vegetarian"] | None = None
+    dietary_classification: Literal["vegetarian", "eggetarian", "non_vegetarian"] | None = None
     allergens_to_avoid: list[str] = Field(default_factory=list, max_length=50)
     spicy: bool = False
     less_spicy: bool = False

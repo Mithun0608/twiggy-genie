@@ -33,7 +33,7 @@ Returns matching restaurants, ordered by name. Each result includes
 |---|---|
 | `city` | Exact city match, case-insensitive |
 | `cuisine` | Exact restaurant cuisine match, case-insensitive |
-| `dietary_classification` | `vegetarian` or `non_vegetarian`; requires an available matching dish |
+| `dietary_classification` | `vegetarian`, `eggetarian` (egg-only), or `non_vegetarian`; requires an available matching dish |
 | `maximum_dish_price` | Include restaurants with an available matching dish at or below this price |
 | `minimum_rating` | Minimum restaurant rating from 0 to 5 |
 | `maximum_delivery_eta_minutes` | Maximum estimated ETA; requires both destination coordinates |

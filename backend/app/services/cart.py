@@ -88,7 +88,18 @@ def _load_dish(session: Session, dish_id: UUID) -> Dish | None:
 
 
 def _normalize_allergen(value: str) -> str:
-    return " ".join(value.strip().casefold().replace("_", " ").replace("-", " ").split())
+    normalized = " ".join(
+        value.strip().casefold().replace("_", " ").replace("-", " ").split()
+    )
+    aliases = {
+        "peanuts": "peanut",
+        "groundnut": "peanut",
+        "groundnuts": "peanut",
+        "soya": "soy",
+        "eggs": "egg",
+        "dairy": "milk",
+    }
+    return aliases.get(normalized, normalized)
 
 
 def validate_dish_for_user(user: User, dish: Dish) -> None:
@@ -100,7 +111,7 @@ def validate_dish_for_user(user: User, dish: Dish) -> None:
     profile = user.profile
     diet = profile.diet if profile is not None else "veg"
     classification = dish.dietary_classification
-    if classification not in {"vegetarian", "non_vegetarian"}:
+    if classification not in {"vegetarian", "eggetarian", "non_vegetarian"}:
         raise CartPolicyViolation("Dish dietary classification is unavailable")
     if diet == "veg" and classification != "vegetarian":
         raise CartPolicyViolation("Dish does not meet the vegetarian preference")
@@ -108,9 +119,9 @@ def validate_dish_for_user(user: User, dish: Dish) -> None:
         classification != "vegetarian" or not dish.jain_friendly
     ):
         raise CartPolicyViolation("Dish is not explicitly marked Jain-friendly")
-    if diet == "eggetarian" and classification != "vegetarian":
+    if diet == "eggetarian" and classification not in {"vegetarian", "eggetarian"}:
         raise CartPolicyViolation(
-            "The catalog cannot verify that this non-vegetarian dish is meat-free"
+            "Dish is not classified as vegetarian or egg-only and is not suitable for an eggetarian profile"
         )
     if diet not in {"veg", "nonveg", "jain", "eggetarian"}:
         raise CartPolicyViolation("User dietary preference is unavailable")

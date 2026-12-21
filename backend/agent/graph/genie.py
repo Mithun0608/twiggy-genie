@@ -385,6 +385,8 @@ def build_genie_graph(
                     continue
                 if diet == "vegetarian" and dish.get("dietary_classification") != "vegetarian":
                     continue
+                if profile.get("diet") == "eggetarian" and dish.get("dietary_classification") == "non_vegetarian":
+                    continue
                 if profile.get("diet") == "jain" and not dish.get("jain_friendly"):
                     continue
                 if requested_allergens and not dish.get("allergen_information_complete"):

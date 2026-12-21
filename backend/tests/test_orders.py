@@ -74,6 +74,7 @@ def order_client(
             _dish(restaurant, "D-VEG", "Vegetable Curry", "100.00"),
             _dish(restaurant, "D-VEG-2", "Vegetable Roti", "50.00"),
             _dish(restaurant, "D-OVER-BUDGET", "Large Feast", "2000.00"),
+            _dish(restaurant, "D-EXACT-THRESHOLD", "Exact Threshold Meal", "1970.00"),
             _dish(restaurant, "D-PEANUT", "Peanut Rice", "120.00", ["peanuts"]),
             _dish(restaurant, "D-UNAVAILABLE", "Unavailable Curry", "90.00", is_available=False),
         ]
@@ -338,6 +339,31 @@ def test_budget_approval_is_specific_to_previewed_total(order_client) -> None:
         confirmation = session.get(Confirmation, UUID(confirmation_id))
         assert confirmation is not None
         assert confirmation.budget_approved_at is not None
+
+
+def test_budget_threshold_requires_approval_only_above_two_thousand(order_client) -> None:
+    client, _, identifiers = order_client
+    headers, address_id = _signup(client, "budget-boundary@example.com")
+    _add_dish(client, headers, identifiers["D-EXACT-THRESHOLD"])
+    preview = _preview(client, headers, address_id)
+    assert preview["total"] == "2000.00"
+    assert preview["requires_budget_approval"] is False
+    assert _place(client, headers, preview["confirmation_id"]).status_code == 201
+
+
+def test_order_placement_rechecks_new_allergen_profile(order_client) -> None:
+    client, engine, identifiers = order_client
+    headers, address_id = _signup(client, "allergen-change@example.com", diet="nonveg")
+    _add_dish(client, headers, identifiers["D-PEANUT"])
+    preview = _preview(client, headers, address_id)
+    with Session(engine) as session:
+        user = session.scalar(select(User).where(User.email == "allergen-change@example.com"))
+        assert user is not None and user.profile is not None
+        user.profile.allergens = ["peanut"]
+        session.commit()
+    response = _place(client, headers, preview["confirmation_id"], budget_approved=True)
+    assert response.status_code == 409
+    assert client.get("/api/orders", headers=headers).json() == []
 
 
 def test_preview_rechecks_availability_diet_and_allergens(order_client) -> None:

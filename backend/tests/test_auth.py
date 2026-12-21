@@ -185,6 +185,31 @@ def test_profiles_and_addresses_are_isolated_by_authenticated_user(client: TestC
     assert client.get("/api/users/me/addresses", headers=first_headers).json() == []
 
 
+def test_profile_identity_cannot_be_selected_by_request_data(client: TestClient) -> None:
+    _, first_headers = _signup(client, "identity-first@example.com")
+    _, second_headers = _signup(client, "identity-second@example.com")
+    first_before = client.get("/api/users/me", headers=first_headers).json()
+    second_before = client.get("/api/users/me", headers=second_headers).json()
+
+    # /me resolves identity exclusively from the bearer token, even if a caller
+    # tries to supply another user's ID as a query parameter.
+    response = client.get(
+        f"/api/users/me?user_id={second_before['id']}", headers=first_headers
+    )
+    assert response.status_code == 200
+    assert response.json()["id"] == first_before["id"]
+    assert response.json()["email"] == "identity-first@example.com"
+
+    # Profile updates reject identity fields instead of allowing reassignment.
+    spoofed_update = client.patch(
+        "/api/users/me",
+        headers=first_headers,
+        json={"user_id": second_before["id"], "diet": "nonveg"},
+    )
+    assert spoofed_update.status_code == 422
+    assert client.get("/api/users/me", headers=second_headers).json() == second_before
+
+
 def test_eval_token_creates_fresh_user_and_persists_profile(
     client: TestClient, db_engine: Engine
 ) -> None:

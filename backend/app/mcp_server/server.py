@@ -125,7 +125,7 @@ def _event_sort_key(event: OrderEvent) -> tuple[datetime, int, str]:
 def search_restaurants(
     city: Annotated[str | None, Field(max_length=100, description="Exact city filter.")] = None,
     cuisine: Annotated[str | None, Field(max_length=100, description="Exact cuisine filter.")] = None,
-    dietary_classification: Literal["vegetarian", "non_vegetarian"] | None = None,
+    dietary_classification: Literal["vegetarian", "eggetarian", "non_vegetarian"] | None = None,
     maximum_dish_price: Annotated[Decimal | None, Field(ge=0, le=1_000_000)] = None,
     minimum_rating: Annotated[Decimal | None, Field(ge=0, le=5)] = None,
     maximum_delivery_eta_minutes: Annotated[int | None, Field(ge=1, le=1440)] = None,

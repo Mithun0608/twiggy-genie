@@ -84,7 +84,7 @@ class Dish(Base):
         CheckConstraint("source_type IN ('official', 'synthetic')", name="ck_dish_source_type"),
         CheckConstraint("price >= 0", name="ck_dish_price_nonnegative"),
         CheckConstraint(
-            "dietary_classification IN ('vegetarian', 'non_vegetarian')",
+            "dietary_classification IN ('vegetarian', 'eggetarian', 'non_vegetarian')",
             name="ck_dish_dietary_classification",
         ),
         CheckConstraint(
@@ -96,6 +96,10 @@ class Dish(Base):
         CheckConstraint(
             "dietary_classification != 'vegetarian' OR egg_classification = 'egg_free'",
             name="ck_vegetarian_dish_is_egg_free",
+        ),
+        CheckConstraint(
+            "dietary_classification != 'eggetarian' OR egg_classification = 'contains_egg'",
+            name="ck_eggetarian_dish_contains_egg",
         ),
         CheckConstraint(
             "jain_friendly = false OR dietary_classification = 'vegetarian'",
