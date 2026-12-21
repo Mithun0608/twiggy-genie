@@ -138,6 +138,84 @@ structured authentication or tool errors and does not issue tokens itself.
 `POST /api/eval/token` is the development/evaluation token flow; for normal
 accounts, use the access token from signup or login.
 
+### MCP Inspector and Cursor examples
+
+The official Inspector CLI can verify initialization, tool discovery, and
+schema portability against the running server. The CLI uses the same
+Streamable HTTP transport as the browser Inspector:
+
+```powershell
+$tokenResponse = Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/eval/token `
+  -ContentType application/json `
+  -Body '{"diet":"veg","allergens":[],"city":"Bengaluru","budget":500}'
+$token = $tokenResponse.token
+npx --yes @modelcontextprotocol/inspector --cli `
+  --transport http `
+  --server-url http://127.0.0.1:8000/mcp `
+  --method initialize `
+  --header "Authorization: Bearer $token"
+npx --yes @modelcontextprotocol/inspector --cli `
+  --transport http `
+  --server-url http://127.0.0.1:8000/mcp `
+  --method tools/list --strict --format json `
+  --header "Authorization: Bearer $token"
+```
+
+The project includes `.cursor/mcp.json` for Cursor. Create an evaluation token
+as above, then set `TWIGGY_GENIE_TOKEN` in the environment that launches Cursor.
+For the current PowerShell session:
+
+```powershell
+$env:TWIGGY_GENIE_TOKEN = $token
+cursor .
+```
+
+Cursor reads the project server entry and sends
+`Authorization: Bearer ${env:TWIGGY_GENIE_TOKEN}`. Open Cursor's MCP settings
+and enable `twiggy-genie` after the server is running. The config contains no
+token; evaluation tokens are short-lived and should not be committed.
+
+Example MCP calls (UUID values must come from actual server results):
+
+```json
+{"tool":"search_restaurants","arguments":{"city":"Bengaluru","dietary_classification":"vegetarian","is_open":true,"limit":10}}
+{"tool":"get_menu","arguments":{"restaurant_id":"<restaurant UUID>"}}
+{"tool":"add_to_cart","arguments":{"dish_id":"<dish UUID>","quantity":1}}
+{"tool":"view_cart","arguments":{}}
+{"tool":"preview_order","arguments":{"delivery_address_id":"<saved address UUID>","destination_latitude":12.9716,"destination_longitude":77.5946}}
+{"tool":"place_order","arguments":{"confirmation_id":"<confirmation UUID returned by preview_order>"}}
+{"tool":"track_order","arguments":{"order_id":"<order UUID returned by place_order>"}}
+{"tool":"cancel_order","arguments":{"order_id":"<order UUID returned by place_order>"}}
+```
+
+`place_order` rejects an unknown, expired, changed, or foreign confirmation.
+Inspectors and clients surface these as tool errors with a structured `code`
+and `message` in error data.
+
+### Compatibility test evidence
+
+The live local server was tested with MCP Inspector CLI 2.13.0 over
+Streamable HTTP. Initialization returned protocol version `2025-11-25`; strict
+tool discovery returned exactly the eight tools and no schema portability
+errors. Inspector then completed `search_restaurants`, `get_menu`,
+`add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and
+`cancel_order`; the test order ended as `cancelled`. Inspector caught an
+incompatible generated time format on restaurant output during the first run;
+the catalog response schema was corrected and Inspector accepted the same live
+tool response on rerun.
+
+The official MCP Python client also completed all eight operations. It
+confirmed that an invalid bearer token receives HTTP 401, invalid tool input
+returns an error, an unissued confirmation cannot place an order, and a second
+user cannot see the first user's cart or place the first user's confirmation.
+The full backend suite passed with 61 tests.
+
+The project Cursor config is present at `.cursor/mcp.json`. Cursor is installed,
+but application control was unavailable in this session, so the config was not
+activated in Cursor and an AI-hosted conversation was not run. Treat Cursor
+compatibility as configured but not yet verified in the app.
+
 The development host allowlist includes localhost and `127.0.0.1`. For a
 deployed hostname, set `MCP_ALLOWED_HOSTS` to a comma-separated list that
 includes the hostname and, when needed, its port wildcard (for example

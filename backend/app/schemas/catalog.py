@@ -123,8 +123,11 @@ class RestaurantRead(BaseModel):
     address: str
     cuisine: str
     rating: Decimal
-    opening_time: time
-    closing_time: time
+    # These are local wall-clock values serialized as HH:MM:SS without an
+    # offset. RFC 3339's `time` format requires an offset, so omit that format
+    # in the JSON Schema that MCP clients use to validate returned values.
+    opening_time: time = Field(json_schema_extra=lambda schema: schema.pop("format", None))
+    closing_time: time = Field(json_schema_extra=lambda schema: schema.pop("format", None))
     is_open: bool
     description: str
     latitude: Decimal
