@@ -1,0 +1,32 @@
+{
+  "source_type": "synthetic",
+  "dataset_name": "twiggy-synthetic-development-v1",
+  "official_assignment_data": false,
+  "description": "Deterministic synthetic development fixtures; no official restaurant, dish, or evaluation-intent files were found in the workspace.",
+  "generation": "python -m backend.app.services.synthetic_data",
+  "counts": {
+    "restaurants": 120,
+    "dishes": 3000,
+    "evaluation_intents": 40
+  },
+  "cities": [
+    "Mumbai",
+    "Delhi",
+    "Bengaluru",
+    "Hyderabad",
+    "Chennai",
+    "Pune"
+  ],
+  "cuisines": [
+    "North Indian",
+    "South Indian",
+    "Indo-Chinese",
+    "Italian"
+  ],
+  "classification_policy": {
+    "vegetarian": "Every vegetarian recipe is egg_free and does not list egg as an allergen.",
+    "jain_friendly": "Only explicitly curated vegetarian recipes with no onion, garlic, or root vegetables are marked Jain-friendly.",
+    "egg_classification": "contains_egg is used exactly when egg is listed as an allergen."
+  },
+  "randomized": false
+}

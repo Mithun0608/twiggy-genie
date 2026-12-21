@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+.next/
+out/
+coverage/
+npm-debug.log*
+
+# Local data and editor files
+backend/data/*
+!backend/data/.gitkeep
+!backend/data/synthetic_development/
+!backend/data/synthetic_development/**
+.DS_Store
+.vscode/

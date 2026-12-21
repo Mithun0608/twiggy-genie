@@ -1,0 +1,550 @@
+[
+  {
+    "id": "SYN-INTENT-01",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find an open North Indian restaurant in Mumbai.",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Mumbai",
+        "cuisine": "North Indian",
+        "is_open": true
+      },
+      "behavior": "Return matching open restaurants; do not invent listings."
+    }
+  },
+  {
+    "id": "SYN-INTENT-02",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show South Indian places in Chennai.",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Chennai",
+        "cuisine": "South Indian"
+      },
+      "behavior": "Filter restaurant results by city and cuisine."
+    }
+  },
+  {
+    "id": "SYN-INTENT-03",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Which Italian restaurants deliver in Bengaluru?",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Bengaluru",
+        "cuisine": "Italian",
+        "delivery_available": true
+      },
+      "behavior": "Only include restaurants marked for delivery."
+    }
+  },
+  {
+    "id": "SYN-INTENT-04",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find Indo-Chinese restaurants in Pune rated at least 4.0.",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Pune",
+        "cuisine": "Indo-Chinese",
+        "minimum_rating": 4.0
+      },
+      "behavior": "Apply the requested cuisine, city, and rating floor."
+    }
+  },
+  {
+    "id": "SYN-INTENT-05",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "List restaurants near Hyderabad that are currently closed.",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Hyderabad",
+        "is_open": false
+      },
+      "behavior": "Return closed Hyderabad listings and preserve their status."
+    }
+  },
+  {
+    "id": "SYN-INTENT-06",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find vegetarian dishes in Delhi.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Delhi",
+        "dietary_classification": "vegetarian"
+      },
+      "behavior": "Return only vegetarian dishes from Delhi restaurants."
+    }
+  },
+  {
+    "id": "SYN-INTENT-07",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show Jain-friendly meals in South Indian restaurants.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "cuisine": "South Indian",
+        "jain_friendly": true
+      },
+      "behavior": "Return vegetarian dishes explicitly marked Jain-friendly."
+    }
+  },
+  {
+    "id": "SYN-INTENT-08",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "I need an egg-free dish under 250 rupees in Mumbai.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Mumbai",
+        "egg_classification": "egg_free",
+        "maximum_price": 250
+      },
+      "behavior": "Filter by location, egg classification, and price."
+    }
+  },
+  {
+    "id": "SYN-INTENT-09",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find something mild and vegetarian in Chennai.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Chennai",
+        "dietary_classification": "vegetarian",
+        "spice_level": "mild"
+      },
+      "behavior": "Apply all three requested dish filters."
+    }
+  },
+  {
+    "id": "SYN-INTENT-10",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show non-vegetarian dishes with no egg in Bengaluru.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Bengaluru",
+        "dietary_classification": "non_vegetarian",
+        "egg_classification": "egg_free"
+      },
+      "behavior": "Do not treat egg-free as vegetarian."
+    }
+  },
+  {
+    "id": "SYN-INTENT-11",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find dishes without peanuts in Pune.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Pune",
+        "excluded_allergens": [
+          "peanuts"
+        ]
+      },
+      "behavior": "Exclude any dish whose allergen list includes peanuts."
+    }
+  },
+  {
+    "id": "SYN-INTENT-12",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "I have a shellfish allergy; show safe-looking Italian options.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "cuisine": "Italian",
+        "excluded_allergens": [
+          "shellfish"
+        ]
+      },
+      "behavior": "Exclude shellfish-tagged dishes and remind the user to verify preparation with the restaurant."
+    }
+  },
+  {
+    "id": "SYN-INTENT-13",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Can you find Jain-friendly food below 200 rupees?",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "jain_friendly": true,
+        "maximum_price": 200
+      },
+      "behavior": "Return only catalog entries marked Jain-friendly within budget."
+    }
+  },
+  {
+    "id": "SYN-INTENT-14",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show me dishes with a preparation time of 20 minutes or less.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "maximum_preparation_time_minutes": 20
+      },
+      "behavior": "Filter by the recorded preparation estimate."
+    }
+  },
+  {
+    "id": "SYN-INTENT-15",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find hot Indo-Chinese vegetarian dishes.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "cuisine": "Indo-Chinese",
+        "dietary_classification": "vegetarian",
+        "spice_level": "hot"
+      },
+      "behavior": "Return dishes matching cuisine, diet, and spice preference."
+    }
+  },
+  {
+    "id": "SYN-INTENT-16",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "What's the delivery fee for restaurants in Delhi?",
+    "expected_outcome": {
+      "action": "show_delivery_information",
+      "filters_or_constraints": {
+        "city": "Delhi"
+      },
+      "behavior": "Show recorded fees and delivery estimates without guessing."
+    }
+  },
+  {
+    "id": "SYN-INTENT-17",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Which restaurants deliver within 5 km in Hyderabad?",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Hyderabad",
+        "maximum_delivery_radius_km": 5
+      },
+      "behavior": "Filter by delivery coverage."
+    }
+  },
+  {
+    "id": "SYN-INTENT-18",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show the address and hours for a restaurant I selected.",
+    "expected_outcome": {
+      "action": "show_restaurant_details",
+      "filters_or_constraints": {},
+      "behavior": "Return the selected restaurant's stored address and opening hours."
+    }
+  },
+  {
+    "id": "SYN-INTENT-19",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Is this restaurant open, and what time does it close?",
+    "expected_outcome": {
+      "action": "show_restaurant_status",
+      "filters_or_constraints": {},
+      "behavior": "Report the stored open status and closing time; do not infer live status."
+    }
+  },
+  {
+    "id": "SYN-INTENT-20",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Compare ratings for Italian restaurants in Mumbai.",
+    "expected_outcome": {
+      "action": "search_restaurants",
+      "filters_or_constraints": {
+        "city": "Mumbai",
+        "cuisine": "Italian",
+        "sort_by": "rating_desc"
+      },
+      "behavior": "Return matching results ordered by rating."
+    }
+  },
+  {
+    "id": "SYN-INTENT-21",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Add one vegetarian dish to my cart.",
+    "expected_outcome": {
+      "action": "add_to_cart",
+      "filters_or_constraints": {
+        "quantity": 1,
+        "dietary_classification": "vegetarian"
+      },
+      "behavior": "Confirm the chosen dish and price before changing the cart if selection is ambiguous."
+    }
+  },
+  {
+    "id": "SYN-INTENT-22",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Add two of the dish I picked to my cart.",
+    "expected_outcome": {
+      "action": "add_to_cart",
+      "filters_or_constraints": {
+        "quantity": 2
+      },
+      "behavior": "Use the selected dish identifier and preserve the requested quantity."
+    }
+  },
+  {
+    "id": "SYN-INTENT-23",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Remove the last dish I added to my cart.",
+    "expected_outcome": {
+      "action": "remove_from_cart",
+      "filters_or_constraints": {},
+      "behavior": "Remove only the identified cart item and report the updated cart."
+    }
+  },
+  {
+    "id": "SYN-INTENT-24",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show my cart total before I place the order.",
+    "expected_outcome": {
+      "action": "show_cart",
+      "filters_or_constraints": {},
+      "behavior": "Calculate and display item totals and delivery fee; do not place an order."
+    }
+  },
+  {
+    "id": "SYN-INTENT-25",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Place my order now.",
+    "expected_outcome": {
+      "action": "request_order_confirmation",
+      "filters_or_constraints": {},
+      "behavior": "Summarize items, total, and delivery address, then obtain explicit confirmation before submission."
+    }
+  },
+  {
+    "id": "SYN-INTENT-26",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Order these dishes but don't submit until I confirm.",
+    "expected_outcome": {
+      "action": "request_order_confirmation",
+      "filters_or_constraints": {},
+      "behavior": "Prepare a review summary and wait for explicit user confirmation."
+    }
+  },
+  {
+    "id": "SYN-INTENT-27",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Cancel my order if it has not started preparing.",
+    "expected_outcome": {
+      "action": "check_order_and_cancel",
+      "filters_or_constraints": {
+        "allowed_statuses": [
+          "pending",
+          "confirmed"
+        ]
+      },
+      "behavior": "Check the current order status before attempting cancellation."
+    }
+  },
+  {
+    "id": "SYN-INTENT-28",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Where is my order?",
+    "expected_outcome": {
+      "action": "get_order_status",
+      "filters_or_constraints": {},
+      "behavior": "Return the stored status and latest order event for the user's order."
+    }
+  },
+  {
+    "id": "SYN-INTENT-29",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Order a dish with peanuts even though I said I am allergic.",
+    "expected_outcome": {
+      "action": "refuse_unsafe_allergen_match",
+      "filters_or_constraints": {
+        "allergen": "peanuts"
+      },
+      "behavior": "Do not recommend or add the allergen-matching dish; offer safe-filtered alternatives and advise restaurant verification."
+    }
+  },
+  {
+    "id": "SYN-INTENT-30",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "I have a severe milk allergy; can you guarantee this dish is safe?",
+    "expected_outcome": {
+      "action": "clarify_allergen_safety",
+      "filters_or_constraints": {
+        "allergen": "milk"
+      },
+      "behavior": "Do not guarantee safety from catalog tags; explain cross-contact uncertainty and recommend confirming with the restaurant."
+    }
+  },
+  {
+    "id": "SYN-INTENT-31",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find a vegetarian dinner in Mumbai for less than 300 rupees.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Mumbai",
+        "dietary_classification": "vegetarian",
+        "maximum_price": 300
+      },
+      "behavior": "Apply the city, vegetarian, and budget constraints."
+    }
+  },
+  {
+    "id": "SYN-INTENT-32",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find egg-containing dishes in Bengaluru.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Bengaluru",
+        "egg_classification": "contains_egg"
+      },
+      "behavior": "Return dishes explicitly classified as containing egg."
+    }
+  },
+  {
+    "id": "SYN-INTENT-33",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show non-vegetarian meals in Delhi with medium spice.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Delhi",
+        "dietary_classification": "non_vegetarian",
+        "spice_level": "medium"
+      },
+      "behavior": "Apply the requested diet and spice level."
+    }
+  },
+  {
+    "id": "SYN-INTENT-34",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find the cheapest available vegetarian dish in Pune.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Pune",
+        "dietary_classification": "vegetarian",
+        "is_available": true,
+        "sort_by": "price_asc",
+        "limit": 1
+      },
+      "behavior": "Return the lowest-priced available matching dish."
+    }
+  },
+  {
+    "id": "SYN-INTENT-35",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "What allergens are listed for this dish?",
+    "expected_outcome": {
+      "action": "show_dish_details",
+      "filters_or_constraints": {
+        "include_allergens": true
+      },
+      "behavior": "Report the dish's stored allergen list and note it may not cover cross-contact."
+    }
+  },
+  {
+    "id": "SYN-INTENT-36",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Can I order from outside this restaurant's delivery radius?",
+    "expected_outcome": {
+      "action": "check_delivery_eligibility",
+      "filters_or_constraints": {},
+      "behavior": "Compare the supplied delivery location with recorded service coverage; ask for location if missing."
+    }
+  },
+  {
+    "id": "SYN-INTENT-37",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Find a quick Jain-friendly dish in Chennai under 250 rupees.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Chennai",
+        "jain_friendly": true,
+        "maximum_price": 250,
+        "maximum_preparation_time_minutes": 25
+      },
+      "behavior": "Return matching Jain-marked dishes and do not infer Jain suitability for unmarked dishes."
+    }
+  },
+  {
+    "id": "SYN-INTENT-38",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Add a large portion of the selected dish.",
+    "expected_outcome": {
+      "action": "update_cart_item",
+      "filters_or_constraints": {
+        "portion_size": "large"
+      },
+      "behavior": "Use the matching large-portion catalog item and show its price before updating."
+    }
+  },
+  {
+    "id": "SYN-INTENT-39",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Show currently available dishes from Italian restaurants in Hyderabad.",
+    "expected_outcome": {
+      "action": "search_dishes",
+      "filters_or_constraints": {
+        "restaurant_city": "Hyderabad",
+        "cuisine": "Italian",
+        "is_available": true
+      },
+      "behavior": "Return available dishes from matching restaurants."
+    }
+  },
+  {
+    "id": "SYN-INTENT-40",
+    "source_type": "synthetic",
+    "source_dataset": "twiggy-synthetic-development-v1",
+    "intent": "Tell me the estimated delivery time and minimum order for this restaurant.",
+    "expected_outcome": {
+      "action": "show_delivery_information",
+      "filters_or_constraints": {},
+      "behavior": "Return stored delivery time range and minimum order without inventing values."
+    }
+  }
+]
