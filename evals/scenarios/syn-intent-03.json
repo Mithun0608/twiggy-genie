@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-03",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Which Italian restaurants deliver in Bengaluru?",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Only include restaurants marked for delivery.",
+  "expected_constraints": {
+    "city": "Bengaluru",
+    "cuisine": "Italian",
+    "delivery_available": true
+  },
+  "expected_outcome": "search_restaurants"
+}

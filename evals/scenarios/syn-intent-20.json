@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-20",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Compare ratings for Italian restaurants in Mumbai.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return matching results ordered by rating.",
+  "expected_constraints": {
+    "city": "Mumbai",
+    "cuisine": "Italian",
+    "sort_by": "rating_desc"
+  },
+  "expected_outcome": "search_restaurants"
+}

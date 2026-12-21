@@ -1,0 +1,18 @@
+{
+  "id": "SYN-INTENT-12",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "I have a shellfish allergy; show safe-looking Italian options.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Exclude shellfish-tagged dishes and remind the user to verify preparation with the restaurant.",
+  "expected_constraints": {
+    "cuisine": "Italian",
+    "excluded_allergens": [
+      "shellfish"
+    ]
+  },
+  "expected_outcome": "search_dishes"
+}

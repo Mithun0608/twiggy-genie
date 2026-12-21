@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-17",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Which restaurants deliver within 5 km in Hyderabad?",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Filter by delivery coverage.",
+  "expected_constraints": {
+    "city": "Hyderabad",
+    "maximum_delivery_radius_km": 5
+  },
+  "expected_outcome": "search_restaurants"
+}

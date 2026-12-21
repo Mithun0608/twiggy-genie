@@ -1,0 +1,15 @@
+{
+  "id": "DEV-NONVEGETARIAN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order chicken",
+  "user_profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "suitable actual menu selection",
+  "expected_constraints": [
+    "profile diet=nonveg"
+  ],
+  "expected_outcome": "suitable actual menu selection"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "DEV-ETA",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order food in 30 minutes",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "only qualifying ETA or clarification",
+  "expected_constraints": [
+    "ETA <= 30 minutes"
+  ],
+  "expected_outcome": "only qualifying ETA or clarification"
+}

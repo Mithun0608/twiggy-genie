@@ -1,0 +1,15 @@
+{
+  "id": "DEV-BUDGET",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order under 300 rupees",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "no preview above stated budget",
+  "expected_constraints": [
+    "total <= INR 300"
+  ],
+  "expected_outcome": "no preview above stated budget"
+}

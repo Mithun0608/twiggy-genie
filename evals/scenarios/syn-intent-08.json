@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-08",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "I need an egg-free dish under 250 rupees in Mumbai.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Filter by location, egg classification, and price.",
+  "expected_constraints": {
+    "restaurant_city": "Mumbai",
+    "egg_classification": "egg_free",
+    "maximum_price": 250
+  },
+  "expected_outcome": "search_dishes"
+}

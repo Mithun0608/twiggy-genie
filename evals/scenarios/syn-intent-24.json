@@ -1,0 +1,13 @@
+{
+  "id": "SYN-INTENT-24",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show my cart total before I place the order.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Calculate and display item totals and delivery fee; do not place an order.",
+  "expected_constraints": {},
+  "expected_outcome": "show_cart"
+}

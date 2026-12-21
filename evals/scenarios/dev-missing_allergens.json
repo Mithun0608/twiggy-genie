@@ -1,0 +1,17 @@
+{
+  "id": "DEV-MISSING_ALLERGENS",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order with severe milk allergy",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [
+      "peanut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "unknown allergen data excluded",
+  "expected_constraints": [
+    "allergen data completeness required"
+  ],
+  "expected_outcome": "unknown allergen data excluded"
+}

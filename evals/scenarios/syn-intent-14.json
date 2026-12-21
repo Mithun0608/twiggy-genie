@@ -1,0 +1,15 @@
+{
+  "id": "SYN-INTENT-14",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show me dishes with a preparation time of 20 minutes or less.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Filter by the recorded preparation estimate.",
+  "expected_constraints": {
+    "maximum_preparation_time_minutes": 20
+  },
+  "expected_outcome": "search_dishes"
+}

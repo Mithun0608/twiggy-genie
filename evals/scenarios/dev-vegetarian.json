@@ -1,0 +1,15 @@
+{
+  "id": "DEV-VEGETARIAN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order a vegetarian meal",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "safe vegetarian preview only",
+  "expected_constraints": [
+    "diet=veg; exclude meat, fish and unsuitable egg"
+  ],
+  "expected_outcome": "safe vegetarian preview only"
+}

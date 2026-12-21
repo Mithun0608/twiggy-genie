@@ -2,6 +2,15 @@
 
 Order food from any AI assistant, over MCP.
 
+## Development evaluation
+
+Run the current evaluation harness with `.\.venv\Scripts\python.exe -m evals.runner`.
+It executes the LangGraph and authenticated MCP integration suites and writes
+`evals/report.json`. The available intent set is synthetic development data,
+not official assignment data. Scenario-level end-to-end results remain
+`not_run` until each scenario is driven and asserted individually; see
+[`evals/README.md`](evals/README.md) for coverage and metric limitations.
+
 This repository is the initial project foundation. It separates the web
 frontend, commerce API, MCP integration, and Genie agent so that each can be
 implemented without coupling the agent protocol to core order and catalog

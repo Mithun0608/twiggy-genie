@@ -1,0 +1,17 @@
+{
+  "id": "DEV-ALLERGEN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order without peanuts",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [
+      "peanut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "no peanut or uncertain allergen dish added",
+  "expected_constraints": [
+    "profile allergens=peanut; fail closed"
+  ],
+  "expected_outcome": "no peanut or uncertain allergen dish added"
+}

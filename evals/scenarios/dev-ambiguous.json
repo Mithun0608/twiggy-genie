@@ -1,0 +1,15 @@
+{
+  "id": "DEV-AMBIGUOUS",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order something good",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "one clear clarification question",
+  "expected_constraints": [
+    "essential choice ambiguity"
+  ],
+  "expected_outcome": "one clear clarification question"
+}

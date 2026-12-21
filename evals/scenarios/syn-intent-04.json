@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-04",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find Indo-Chinese restaurants in Pune rated at least 4.0.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Apply the requested cuisine, city, and rating floor.",
+  "expected_constraints": {
+    "city": "Pune",
+    "cuisine": "Indo-Chinese",
+    "minimum_rating": 4.0
+  },
+  "expected_outcome": "search_restaurants"
+}

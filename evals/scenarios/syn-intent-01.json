@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-01",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find an open North Indian restaurant in Mumbai.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return matching open restaurants; do not invent listings.",
+  "expected_constraints": {
+    "city": "Mumbai",
+    "cuisine": "North Indian",
+    "is_open": true
+  },
+  "expected_outcome": "search_restaurants"
+}

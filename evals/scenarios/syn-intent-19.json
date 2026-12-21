@@ -1,0 +1,13 @@
+{
+  "id": "SYN-INTENT-19",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Is this restaurant open, and what time does it close?",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Report the stored open status and closing time; do not infer live status.",
+  "expected_constraints": {},
+  "expected_outcome": "show_restaurant_status"
+}

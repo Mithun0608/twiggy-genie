@@ -1,0 +1,13 @@
+{
+  "id": "SYN-INTENT-18",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show the address and hours for a restaurant I selected.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return the selected restaurant's stored address and opening hours.",
+  "expected_constraints": {},
+  "expected_outcome": "show_restaurant_details"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "SYN-INTENT-22",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Add two of the dish I picked to my cart.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Use the selected dish identifier and preserve the requested quantity.",
+  "expected_constraints": {
+    "quantity": 2
+  },
+  "expected_outcome": "add_to_cart"
+}

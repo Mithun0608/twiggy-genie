@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-09",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find something mild and vegetarian in Chennai.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Apply all three requested dish filters.",
+  "expected_constraints": {
+    "restaurant_city": "Chennai",
+    "dietary_classification": "vegetarian",
+    "spice_level": "mild"
+  },
+  "expected_outcome": "search_dishes"
+}

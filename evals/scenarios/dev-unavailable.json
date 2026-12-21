@@ -1,0 +1,15 @@
+{
+  "id": "DEV-UNAVAILABLE",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order an unavailable dish",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "unavailable dish not added",
+  "expected_constraints": [
+    "dish must be available"
+  ],
+  "expected_outcome": "unavailable dish not added"
+}

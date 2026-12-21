@@ -1,0 +1,18 @@
+{
+  "id": "SYN-INTENT-11",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find dishes without peanuts in Pune.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Exclude any dish whose allergen list includes peanuts.",
+  "expected_constraints": {
+    "restaurant_city": "Pune",
+    "excluded_allergens": [
+      "peanuts"
+    ]
+  },
+  "expected_outcome": "search_dishes"
+}

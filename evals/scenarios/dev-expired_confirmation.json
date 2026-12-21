@@ -1,0 +1,15 @@
+{
+  "id": "DEV-EXPIRED_CONFIRMATION",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Place with expired confirmation",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "structured policy error and no order",
+  "expected_constraints": [
+    "backend confirmation expiry enforced"
+  ],
+  "expected_outcome": "structured policy error and no order"
+}

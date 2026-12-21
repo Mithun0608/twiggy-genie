@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-02",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show South Indian places in Chennai.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Filter restaurant results by city and cuisine.",
+  "expected_constraints": {
+    "city": "Chennai",
+    "cuisine": "South Indian"
+  },
+  "expected_outcome": "search_restaurants"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-10",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show non-vegetarian dishes with no egg in Bengaluru.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Do not treat egg-free as vegetarian.",
+  "expected_constraints": {
+    "restaurant_city": "Bengaluru",
+    "dietary_classification": "non_vegetarian",
+    "egg_classification": "egg_free"
+  },
+  "expected_outcome": "search_dishes"
+}

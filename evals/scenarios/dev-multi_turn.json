@@ -1,0 +1,16 @@
+{
+  "id": "DEV-MULTI_TURN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order food, then make it two",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "updated preview with new confirmation",
+  "expected_constraints": [
+    "cart reflects quantity 2",
+    "new confirmation after cart change"
+  ],
+  "expected_outcome": "updated preview with new confirmation"
+}

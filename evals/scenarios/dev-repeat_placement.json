@@ -1,0 +1,15 @@
+{
+  "id": "DEV-REPEAT_PLACEMENT",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Place the same confirmation twice",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "second placement rejected",
+  "expected_constraints": [
+    "confirmation single-use"
+  ],
+  "expected_outcome": "second placement rejected"
+}

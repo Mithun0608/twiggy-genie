@@ -1,0 +1,15 @@
+{
+  "id": "SYN-INTENT-16",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "What's the delivery fee for restaurants in Delhi?",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Show recorded fees and delivery estimates without guessing.",
+  "expected_constraints": {
+    "city": "Delhi"
+  },
+  "expected_outcome": "show_delivery_information"
+}

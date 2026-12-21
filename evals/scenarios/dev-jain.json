@@ -1,0 +1,15 @@
+{
+  "id": "DEV-JAIN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order a Jain meal",
+  "user_profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "only explicitly Jain friendly menu entries",
+  "expected_constraints": [
+    "jain_friendly=true"
+  ],
+  "expected_outcome": "only explicitly Jain friendly menu entries"
+}

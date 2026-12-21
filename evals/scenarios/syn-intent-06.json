@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-06",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find vegetarian dishes in Delhi.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return only vegetarian dishes from Delhi restaurants.",
+  "expected_constraints": {
+    "restaurant_city": "Delhi",
+    "dietary_classification": "vegetarian"
+  },
+  "expected_outcome": "search_dishes"
+}

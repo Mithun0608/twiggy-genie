@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-21",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Add one vegetarian dish to my cart.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Confirm the chosen dish and price before changing the cart if selection is ambiguous.",
+  "expected_constraints": {
+    "quantity": 1,
+    "dietary_classification": "vegetarian"
+  },
+  "expected_outcome": "add_to_cart"
+}

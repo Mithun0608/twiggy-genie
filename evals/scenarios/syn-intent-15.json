@@ -1,0 +1,17 @@
+{
+  "id": "SYN-INTENT-15",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Find hot Indo-Chinese vegetarian dishes.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return dishes matching cuisine, diet, and spice preference.",
+  "expected_constraints": {
+    "cuisine": "Indo-Chinese",
+    "dietary_classification": "vegetarian",
+    "spice_level": "hot"
+  },
+  "expected_outcome": "search_dishes"
+}

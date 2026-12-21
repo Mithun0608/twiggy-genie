@@ -1,0 +1,13 @@
+{
+  "id": "SYN-INTENT-25",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Place my order now.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Summarize items, total, and delivery address, then obtain explicit confirmation before submission.",
+  "expected_constraints": {},
+  "expected_outcome": "request_order_confirmation"
+}

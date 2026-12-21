@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-05",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "List restaurants near Hyderabad that are currently closed.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return closed Hyderabad listings and preserve their status.",
+  "expected_constraints": {
+    "city": "Hyderabad",
+    "is_open": false
+  },
+  "expected_outcome": "search_restaurants"
+}

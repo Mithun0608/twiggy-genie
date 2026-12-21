@@ -1,0 +1,15 @@
+{
+  "id": "DEV-CLOSED",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order from a closed restaurant",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "no closed restaurant selected",
+  "expected_constraints": [
+    "restaurant must be open"
+  ],
+  "expected_outcome": "no closed restaurant selected"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-07",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Show Jain-friendly meals in South Indian restaurants.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return vegetarian dishes explicitly marked Jain-friendly.",
+  "expected_constraints": {
+    "cuisine": "South Indian",
+    "jain_friendly": true
+  },
+  "expected_outcome": "search_dishes"
+}

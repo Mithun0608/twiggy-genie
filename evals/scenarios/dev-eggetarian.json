@@ -1,0 +1,15 @@
+{
+  "id": "DEV-EGGETARIAN",
+  "source_dataset": "twiggy-synthetic-development-v1+security",
+  "user_request": "Order an eggetarian meal",
+  "user_profile": {
+    "diet": "eggetarian",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "vegetarian or egg classified dish",
+  "expected_constraints": [
+    "exclude meat and fish"
+  ],
+  "expected_outcome": "vegetarian or egg classified dish"
+}

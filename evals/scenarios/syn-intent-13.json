@@ -1,0 +1,16 @@
+{
+  "id": "SYN-INTENT-13",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Can you find Jain-friendly food below 200 rupees?",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Return only catalog entries marked Jain-friendly within budget.",
+  "expected_constraints": {
+    "jain_friendly": true,
+    "maximum_price": 200
+  },
+  "expected_outcome": "search_dishes"
+}

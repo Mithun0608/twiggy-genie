@@ -1,0 +1,13 @@
+{
+  "id": "SYN-INTENT-23",
+  "source_dataset": "twiggy-synthetic-development-v1",
+  "user_request": "Remove the last dish I added to my cart.",
+  "user_profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+  },
+  "expected_behavior": "Remove only the identified cart item and report the updated cart.",
+  "expected_constraints": {},
+  "expected_outcome": "remove_from_cart"
+}
