@@ -9,6 +9,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.routing import Mount
 
 from backend.app.api.auth import router as auth_router
+from backend.app.api.genie import router as genie_router
 from backend.app.api.cart import router as cart_router
 from backend.app.api.catalog import router as catalog_router
 from backend.app.api.orders import router as orders_router
@@ -84,6 +85,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(genie_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
 app.include_router(catalog_router)

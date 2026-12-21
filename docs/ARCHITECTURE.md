@@ -50,18 +50,21 @@ client/deployment boundary.
 
 ### Genie agent (`backend/agent/`)
 
-The agent owns orchestration, prompts, and graph/workflow logic. It invokes
-MCP tools rather than accessing the database directly. Agent authentication,
-tool descriptions, and scenario/evaluation assets are kept separate from the
-commerce API.
+The LangGraph agent owns intent understanding, profile-aware restaurant and
+menu selection, cart changes, preview approval, placement, and tracking. It
+calls the authenticated MCP server for the eight commerce tools and uses the
+existing REST cart item endpoints only for quantity changes and removals. The
+FastAPI chat route supplies the authenticated user profile and token; the
+graph does not access PostgreSQL directly. Conversation checkpoints are
+currently in memory.
 
 ## Configuration and security
 
 `backend/app/core/config.py` reads settings from environment variables and a
 local `.env` file. `.env.example` documents required local values; `.env` is
 ignored by Git. Database URLs and JWT signing keys must be supplied at runtime.
-JWT helpers provide an initial token foundation and do not yet define user
-registration, login routes, or authorization policies.
+Genie also requires `OPENAI_API_KEY`; `GENIE_MODEL`, `GENIE_API_URL`, and
+`MCP_SERVER_URL` control the model and service endpoints.
 
 ## Persistence and migrations
 
@@ -83,5 +86,5 @@ source type and dataset name and stores provenance on every catalog row. See
 
 ## Deliberate non-goals
 
-This foundation does not add Kubernetes, Kafka, Redis, separate deployable
-microservices, checkout/payment workflows, MCP SDK wiring, or a full UI.
+This project does not add Kubernetes, Kafka, Redis, separate deployable
+microservices, payment processing, or a full UI.

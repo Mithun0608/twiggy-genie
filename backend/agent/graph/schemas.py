@@ -1,0 +1,63 @@
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+AgentAction = Literal[
+    "order",
+    "modify",
+    "another",
+    "approve",
+    "reject",
+    "track",
+    "cancel",
+    "clarify",
+]
+
+
+class GenieIntent(BaseModel):
+    """Validated intent extracted from one user turn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: AgentAction = "order"
+    city: str | None = Field(default=None, max_length=100)
+    cuisine: str | None = Field(default=None, max_length=100)
+    food_query: str | None = Field(default=None, max_length=160)
+    quantity: int = Field(default=1, ge=1, le=99)
+    budget: Decimal | None = Field(default=None, ge=0, le=1_000_000)
+    maximum_delivery_eta_minutes: int | None = Field(default=None, ge=1, le=1440)
+    dietary_classification: Literal["vegetarian", "non_vegetarian"] | None = None
+    allergens_to_avoid: list[str] = Field(default_factory=list, max_length=50)
+    spicy: bool = False
+    less_spicy: bool = False
+    destination_latitude: Decimal | None = Field(default=None, ge=-90, le=90)
+    destination_longitude: Decimal | None = Field(default=None, ge=-180, le=180)
+    address_label: str | None = Field(default=None, max_length=60)
+    target_cart_item: str | None = Field(default=None, max_length=160)
+    order_id: UUID | None = None
+    clarification: str | None = Field(default=None, max_length=400)
+
+    @model_validator(mode="after")
+    def require_coordinate_pair(self) -> "GenieIntent":
+        if (self.destination_latitude is None) != (self.destination_longitude is None):
+            raise ValueError("destination latitude and longitude must be supplied together")
+        return self
+
+
+class GenieChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=4000)
+    conversation_id: UUID
+
+
+class GenieChatResponse(BaseModel):
+    conversation_id: UUID
+    message: str
+    awaiting_approval: bool = False
+    confirmation_id: UUID | None = None
+    order_id: UUID | None = None
+    trace: list[dict[str, object]] = Field(default_factory=list)

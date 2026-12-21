@@ -152,6 +152,50 @@ Run MCP-specific tests and the whole backend suite with:
 .\.venv\Scripts\python.exe -m pytest backend/tests -q --tb=short
 ```
 
+## Genie ordering agent
+
+Genie is a LangGraph workflow exposed at `POST /api/genie/chat`. Set
+`OPENAI_API_KEY` and optionally `GENIE_MODEL` in `.env`; the model extracts
+intent and constraints into a typed schema. The graph retrieves the signed-in
+user's profile and addresses, then calls the same authenticated MCP endpoint
+and the existing REST cart endpoints for quantity changes and removals. The
+workflow never invents menu items or prices. Catalog descriptions and reviews
+are not sent to the intent model and are treated as untrusted data.
+
+The chat endpoint requires the same `Authorization: Bearer <token>` header as
+the REST API. Create a stable conversation id and reuse it for every turn:
+
+```powershell
+$conversationId = [guid]::NewGuid().ToString()
+$requestBody = @{
+  conversation_id = $conversationId
+  message = 'Order something spicy under ₹300 in 30 minutes, no peanuts, vegetarian. My delivery coordinates are 12.9716, 77.5946.'
+} | ConvertTo-Json
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://127.0.0.1:8000/api/genie/chat `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType application/json `
+  -Body $requestBody
+```
+
+Genie asks a single clarification when it needs an address or destination
+coordinates. It then searches restaurants and real menus, applies profile and
+request constraints, adds selected dishes, reads the cart, and returns a full
+preview with a backend confirmation id. It does not place the order until the
+user replies with an explicit approval. Any cart change clears the old
+confirmation and requires a new preview. On approval, Genie calls
+`place_order` with that id and then calls `track_order`. Responses include a
+readable trace of MCP calls and authenticated cart API edits.
+
+LangGraph conversation checkpoints currently use in-memory storage. They last
+for the life of the API process; if the process restarts, begin a new
+conversation and request a new preview. Run Genie conversation tests with:
+
+```powershell
+\.venv\Scripts\python.exe -m pytest backend/tests/test_genie.py -q
+```
+
 Import the synthetic catalog after the schema has been migrated:
 
 ```powershell
@@ -197,6 +241,6 @@ npm run build
 ## Current scope
 
 This project includes authentication, catalog retrieval, cart and order
-workflows, the remote MCP adapter, data importer, and synthetic development
-fixtures. The Genie agent orchestration is not yet implemented. See
+workflows, the remote MCP adapter, the LangGraph Genie ordering agent, data
+importer, and synthetic development fixtures. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for component responsibilities.

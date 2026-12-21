@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     mcp_allowed_origins: str = (
         "http://localhost:6274,http://127.0.0.1:6274"
     )
+    mcp_server_url: str = "http://127.0.0.1:8000/mcp"
+    genie_api_url: str = "http://127.0.0.1:8000"
+    openai_api_key: str | None = None
+    genie_model: str = "gpt-4.1-mini"
 
     model_config = SettingsConfigDict(
         env_file=".env",

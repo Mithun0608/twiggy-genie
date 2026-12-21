@@ -5,6 +5,25 @@ the catalog database. They do not generate or substitute catalog entries.
 
 ## Endpoints
 
+### `POST /api/genie/chat`
+
+Requires the user's bearer token. Send the same `conversation_id` on each
+turn to continue its in-memory LangGraph checkpoint. Genie reads the
+authenticated profile, uses the eight tools at `/mcp`, and returns its answer
+with a readable tool trace. It returns an order preview and confirmation id,
+then waits for an explicit approval message before placing and tracking.
+
+```http
+POST /api/genie/chat
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{"conversation_id":"00000000-0000-0000-0000-000000000001","message":"Find a vegetarian spicy meal under 300. Coordinates are 12.9716, 77.5946."}
+```
+
+Configure `OPENAI_API_KEY` and optionally `GENIE_MODEL` in `.env`. The graph
+does not retain conversation state across API process restarts.
+
 ### `GET /api/restaurants`
 
 Returns matching restaurants, ordered by name. Each result includes

@@ -1,1 +1,1 @@
-"""Genie agent boundary; orchestration is intentionally deferred."""
+"""LangGraph orchestration for the Twiggy Genie ordering assistant."""
