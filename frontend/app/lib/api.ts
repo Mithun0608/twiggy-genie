@@ -28,6 +28,11 @@ export type Account = {
 
 export type Restaurant = {
   image_url?: string | null;
+  image_source?: string | null;
+  image_category?: string | null;
+  image_license?: string | null;
+  image_verified?: boolean;
+  image_dataset_id?: string | null;
   id: string;
   name: string;
   city: string;
@@ -46,6 +51,9 @@ export type Dish = {
   image_url?: string | null;
   image_source?: string | null;
   image_category?: string | null;
+  image_license?: string | null;
+  image_verified?: boolean;
+  image_dataset_id?: string | null;
   id: string;
   restaurant_id: string;
   name: string;
@@ -69,6 +77,8 @@ export type DishDiscoveryResponse = {
   minimum_rating?: string | number | null;
   maximum_delivery_minutes?: number | null;
   needs_location: boolean;
+  explanation?: string | null;
+  conflict?: string | boolean | null;
   results: Array<{ restaurant: Restaurant; dish: Dish }>;
 };
 

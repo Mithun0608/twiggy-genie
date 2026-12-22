@@ -93,6 +93,33 @@
 .cart-lines { flex: 0 0 auto; min-height: 54px; max-height: 28vh; overflow-y: auto; overscroll-behavior: contain; }
 .restaurant-image, .dish-image { overflow: hidden; }
 .card-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.image-frame { display: block; position: relative; overflow: hidden; }
+.image-content { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.image-fallback { background: linear-gradient(145deg, #f3efe5, #e8eee5); }
+.image-illustration { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 1px; color: #49634d; background: radial-gradient(ellipse at 50% 74%, #e4eddf 0, #f4f2e9 58%, #f5f3ec 100%); }
+.image-illustration svg { width: min(58%, 104px); height: auto; max-height: 76%; overflow: visible; }
+.image-illustration > span { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5f715d; font-size: clamp(8px, 1vw, 11px); font-weight: 650; }
+.illustration-shadow { fill: #172a191c; }
+.illustration-plate { fill: #fffdf7; stroke: #d6ddcf; stroke-width: 2; }
+.illustration-food { fill: #bd7841; }
+.illustration-garnish { fill: #f3d47e; }
+.illustration-detail { fill: none; stroke: #f4df9c; stroke-width: 3; stroke-linecap: round; }
+.illustration-window { fill: none; stroke: #54735a; stroke-width: 2; }
+.illustration-rice { fill: none; stroke: #f6dfa0; stroke-width: 2; stroke-linecap: round; }
+.illustration-meat { fill: #805134; }
+.illustration-veg { fill: #88a552; }
+.illustration-paneer { fill: #f1d782; stroke: #f9e9b4; stroke-width: 1; }
+.illustration-dosa { fill: #d7a64a; stroke: #f0cb79; stroke-width: 2; }
+.illustration-chutney { fill: #77905a; }
+.illustration-sambar { fill: #b76a3d; }
+.veg-biryani .illustration-food { fill: #9b9b45; }
+.veg-biryani .illustration-garnish { fill: #ea8c5c; }
+.paneer .illustration-food { fill: #c66839; }
+.paneer .illustration-garnish { fill: #e6d18a; }
+.dosa .illustration-food { fill: #d7a64a; }
+.restaurant-illustration .illustration-food { fill: #dce7d9; }
+.restaurant-illustration .illustration-garnish { fill: #d4a665; }
+.restaurant-illustration > span { display: none; }
 .restaurant-image::after, .dish-image::after { pointer-events: none; }
 
 @media (min-width: 651px) {

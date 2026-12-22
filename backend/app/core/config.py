@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     llm_mode: str = "auto"
     llm_provider: str = "groq"
     llm_fallback_order: str = "gemini,openrouter,ollama"
+    search_intent_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+    search_database_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     groq_api_key: str | None = None
     groq_model: str | None = None
     gemini_api_key: str | None = None

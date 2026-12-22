@@ -23,6 +23,7 @@ from backend.app.schemas.catalog import (
     DishDiscoveryRead,
 )
 from backend.app.services.delivery_estimation import estimate_delivery
+from backend.app.schemas.search_intent import SearchIntent
 
 
 _FILTER_WORDS = {
@@ -69,13 +70,27 @@ def discover_menu_items(
     session: Session,
     user: User,
     query: str,
+    *,
+    intent: SearchIntent | None = None,
 ) -> DishDiscoveryRead:
     maximum_price, spice_filter, terms, minimum_rating, maximum_delivery_minutes = _discovery_filters(query)
+    if intent is not None:
+        maximum_price = intent.maximum_price if intent.maximum_price is not None else maximum_price
+        minimum_rating = intent.minimum_rating if intent.minimum_rating is not None else minimum_rating
+        maximum_delivery_minutes = intent.maximum_delivery_minutes if intent.maximum_delivery_minutes is not None else maximum_delivery_minutes
+        if intent.spice_level is not None:
+            spice_filter = "mild" if intent.spice_level == "mild" else "spicy"
+        if intent.dish:
+            terms = [token for token in re.findall(r"[a-z0-9]+", intent.dish.casefold()) if token not in _FILTER_WORDS]
+        elif intent.ingredients:
+            terms = [token for value in intent.ingredients for token in re.findall(r"[a-z0-9]+", value.casefold())]
     profile = user.profile
     city_values = list(session.scalars(select(Restaurant.city).distinct()).all())
     cuisine_values = list(session.scalars(select(Restaurant.cuisine).distinct()).all())
     explicit_city = next((value for value in city_values if value.casefold() in query.casefold()), None)
     explicit_cuisine = next((value for value in cuisine_values if value.casefold() in query.casefold()), None)
+    if intent and intent.cuisine:
+        explicit_cuisine = next((value for value in cuisine_values if value.casefold() == intent.cuisine.casefold()), None)
     location_terms = {
         token for label in (explicit_city, explicit_cuisine) if label
         for token in re.findall(r"[a-z0-9]+", label.casefold())
@@ -109,6 +124,11 @@ def discover_menu_items(
         and not re.search(r"\bnon[ -]vegetarian\b|\bnon[ -]veg\b", query, re.I)
     )
     explicit_eggetarian = bool(re.search(r"\beggetarian\b", query, re.I))
+    explicit_nonveg = bool(re.search(r"\b(?:chicken|fish|mutton|beef|pork|non[ -]?veg(?:etarian)?)\b", query, re.I))
+    if intent and intent.dietary_preference == "vegetarian":
+        explicit_vegetarian = True
+    elif intent and intent.dietary_preference == "eggetarian":
+        explicit_eggetarian = True
     dietary_filter = None
     if profile and profile.diet in {"veg", "jain"}:
         dietary_filter = "vegetarian"
@@ -167,6 +187,12 @@ def discover_menu_items(
                 ),
             )
         )
+    dietary_conflict = bool(profile and profile.diet in {"veg", "jain"} and explicit_nonveg)
+    explanation = (
+        f"The requested {', '.join(terms) or 'dish'} conflicts with your vegetarian preference. "
+        "I can help find a vegetarian alternative instead."
+        if dietary_conflict else None
+    )
     return DishDiscoveryRead(
         query=query,
         maximum_price=maximum_price,
@@ -175,6 +201,8 @@ def discover_menu_items(
         minimum_rating=minimum_rating,
         maximum_delivery_minutes=maximum_delivery_minutes,
         needs_location=needs_location,
+        explanation=explanation,
+        conflict="dietary_preference" if dietary_conflict else None,
         results=results,
     )
 

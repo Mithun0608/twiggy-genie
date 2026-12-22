@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type Restaurant } from "./lib/api";
+import { discoveryMessage } from "./lib/discovery-message.mjs";
 
 type View = "chat" | "profile" | "orders" | "tracking";
 type ChatMessage = { role: "user" | "assistant"; content: string; time: string; trace?: GenieReply["trace"]; preview?: Preview | null; orderId?: string | null; llm_provider?: string | null; llm_model?: string | null };
@@ -28,9 +29,13 @@ function newConversationId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function FoodImage({ name, src, className, alt }: { name: string; src?: string | null; className: string; alt: string }) {
-  if (!src) return <div className={`${className} image-unavailable`} role="img" aria-label={`${name}: image unavailable`} />;
-  return <Image className={className} src={src} alt={alt} width={900} height={600} unoptimized />;
+function FoodImage({ name, src, className, alt, kind = "dish" }: { name: string; src?: string | null; className: string; alt: string; kind?: "dish" | "restaurant" }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = !src || failedSrc === src;
+  const dishTone = /biryani/i.test(name) ? (/\bveg(?:etarian)?\b/i.test(name) ? "veg-biryani" : "chicken-biryani") : /paneer butter masala/i.test(name) ? "paneer" : /dosa/i.test(name) ? "dosa" : "dish";
+  return <div className={`${className} image-frame ${failed ? "image-fallback" : ""}`} role="img" aria-label={alt || name}>
+    {failed ? <div className={`image-illustration ${kind === "restaurant" ? "restaurant-illustration" : `dish-illustration ${dishTone}`}`} aria-hidden="true"><svg viewBox="0 0 120 82" focusable="false"><ellipse cx="60" cy="67" rx="43" ry="8" className="illustration-shadow"/><ellipse cx="60" cy="51" rx="43" ry="24" className="illustration-plate"/>{kind === "restaurant" ? <><path d="M38 39h44v25H38zM45 32h30v7H45zM34 64h52" className="illustration-detail"/><path d="M48 39v13m12-13v13m12-13v13" className="illustration-window"/></> : dishTone === "dosa" ? <><path d="M32 53c2-19 12-31 29-31s29 12 32 31c-18 8-43 8-61 0Z" className="illustration-dosa"/><circle cx="42" cy="58" r="8" className="illustration-chutney"/><circle cx="78" cy="59" r="8" className="illustration-sambar"/></> : <><ellipse cx="60" cy="49" rx="32" ry="16" className="illustration-food"/>{dishTone === "paneer" ? <><rect x="43" y="39" width="12" height="10" rx="2" className="illustration-paneer"/><rect x="60" y="48" width="13" height="9" rx="2" className="illustration-paneer"/><rect x="71" y="38" width="9" height="8" rx="2" className="illustration-paneer"/></> : <><path d="M40 46h3m4 8h3m2-13h3m3 11h3m5-11h3m1 14h3m4-11h3m4 5h3m-44 8h3" className="illustration-rice"/><path d="M48 42h7v5h-7zm17 7h7v5h-7z" className="illustration-meat"/><circle cx="56" cy="52" r="3" className="illustration-veg"/><circle cx="77" cy="45" r="3" className="illustration-veg"/></>}</>}</svg><span>{kind === "restaurant" ? "Restaurant" : name}</span></div> : <Image className="image-content" src={src!} alt={alt} width={900} height={600} unoptimized onError={() => setFailedSrc(src!)} />}
+  </div>;
 }
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -226,11 +231,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
         setRestaurants(matchedRestaurants);
         setDishes(discovery.results.map(({ dish }) => dish));
         setSelectedRestaurant(matchedRestaurants[0]?.id || "");
-        const responseText = discovery.needs_location
-          ? "I need your delivery location to filter by delivery time. Detect or save your location, then ask again."
-          : discovery.results.length
-          ? `I found ${discovery.results.length} available menu item${discovery.results.length === 1 ? "" : "s"} matching your request. The listed dish prices and restaurant details come from the linked menu records. Select a dish below to add it to your cart.`
-          : "I couldn't find an available menu item matching all of those filters in your city. Try another dish or relax one of the conditions.";
+        const responseText = discoveryMessage(discovery);
         const assistantMessage: ChatMessage = {
           role: "assistant",
           content: responseText,
@@ -567,7 +568,7 @@ function RestaurantCards({ restaurants, dishes, onAdd, onSelect, selectedRestaur
       <div className="restaurant-strip">
         {restaurants.map((item) => (
           <button type="button" className={item.id === restaurant?.id ? "restaurant-card selected" : "restaurant-card"} key={item.id} onClick={() => onSelect(item)}>
-            <div className="restaurant-image"><FoodImage name={item.cuisine} src={item.image_url} className="card-photo" alt={`${item.cuisine} from ${item.name}`} /><span>{Number(item.rating).toFixed(1)} ★</span></div>
+            <div className="restaurant-image"><FoodImage name={item.name} src={item.image_url} kind="restaurant" className="card-photo" alt={`${item.name} restaurant image`} /><span>{Number(item.rating).toFixed(1)} ★</span></div>
             <div className="restaurant-card-copy"><strong>{item.name}</strong><small>{item.cuisine} · {item.delivery_min_minutes}–{item.delivery_max_minutes} min</small></div>
           </button>
         ))}
@@ -577,8 +578,9 @@ function RestaurantCards({ restaurants, dishes, onAdd, onSelect, selectedRestaur
           {visibleDishes.map((dish) => (
             <article className="dish-card" id={`dish-${dish.id}`} key={dish.id}>
               <div className="dish-image">
-                <FoodImage name={dish.name} src={dish.image_url} className="card-photo" alt={dish.image_category === "category-placeholder" ? `Sample category image for ${dish.name}` : dish.name} />
-                {dish.image_category === "category-placeholder" && <span className="image-provenance">Sample image</span>}
+                <FoodImage name={dish.name} src={dish.image_url} className="card-photo" alt={`${dish.name} illustrative image`} />
+                {dish.image_category === "category-placeholder" && <span className="image-provenance">Illustration</span>}
+                {dish.image_url && !dish.image_verified && <span className="image-provenance">Category photo</span>}
                 <span className={dish.spice_level === "hot" ? "heat-pill hot" : "heat-pill"}>{dish.spice_level === "hot" ? "🌶 Hot" : dish.spice_level}</span>
               </div>
               <div className="dish-copy">
@@ -615,3 +617,4 @@ function TrackingSteps({ status }: { status: string }) {
 function statusLabel(value: string) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
+

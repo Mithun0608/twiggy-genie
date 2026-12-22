@@ -6,8 +6,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from backend.app.services.images import food_image_url
-
 SourceType = Literal["official", "synthetic"]
 DietaryClassification = Literal["vegetarian", "eggetarian", "non_vegetarian"]
 EggClassification = Literal["egg_free", "contains_egg"]
@@ -127,6 +125,11 @@ class RestaurantRead(BaseModel):
     address: str
     cuisine: str
     image_url: str | None = None
+    image_source: str | None = None
+    image_category: str | None = None
+    image_license: str | None = None
+    image_verified: bool = False
+    image_dataset_id: str | None = None
     rating: Decimal
     # These are local wall-clock values serialized as HH:MM:SS without an
     # offset. RFC 3339's `time` format requires an offset, so omit that format
@@ -144,13 +147,11 @@ class RestaurantRead(BaseModel):
     delivery_radius_km: Decimal
     delivery_available: bool
 
-    @field_validator("image_url", mode="before")
-    @classmethod
-    def provide_synthetic_restaurant_image(cls, value: object, info: object) -> object:
-        source_type = getattr(info, "data", {}).get("source_type")
-        cuisine = getattr(info, "data", {}).get("cuisine", "restaurant")
-        return value or (food_image_url(str(cuisine), category="restaurant") if source_type == "synthetic" else None)
-
+    @model_validator(mode="after")
+    def require_verified_restaurant_image(self) -> "RestaurantRead":
+        if self.image_url and not (self.image_verified and self.image_source and self.image_dataset_id):
+            self.image_url = None
+        return self
 
 class DishRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -180,22 +181,20 @@ class DishRead(BaseModel):
     is_available: bool
     allergen_information_complete: bool
 
-    @field_validator("image_url", mode="before")
-    @classmethod
-    def provide_synthetic_dish_image(cls, value: object, info: object) -> object:
-        source_type = getattr(info, "data", {}).get("source_type")
-        name = getattr(info, "data", {}).get("name", "dish")
-        return value or (food_image_url(str(name)) if source_type == "synthetic" else None)
-
-    @field_validator("image_source", mode="before")
-    @classmethod
-    def mark_synthetic_image_source(cls, value: object, info: object) -> object:
-        return value or ("synthetic-category-placeholder" if getattr(info, "data", {}).get("source_type") == "synthetic" else None)
+    @model_validator(mode="after")
+    def require_image_provenance(self) -> "DishRead":
+        has_provenance = bool(self.image_source and self.image_category and self.image_license and self.image_dataset_id)
+        if self.image_url and not has_provenance:
+            self.image_url = None
+        return self
 
     @field_validator("image_category", mode="before")
     @classmethod
     def mark_synthetic_image_category(cls, value: object, info: object) -> object:
-        return value or ("category-placeholder" if getattr(info, "data", {}).get("source_type") == "synthetic" else None)
+        fields = getattr(info, "data", {})
+        if value is None and fields.get("source_type") == "synthetic" and not fields.get("image_url"):
+            return "category-placeholder"
+        return value
 
 
 class DeliveryEstimate(BaseModel):
@@ -239,4 +238,6 @@ class DishDiscoveryRead(BaseModel):
     minimum_rating: Decimal | None = None
     maximum_delivery_minutes: int | None = None
     needs_location: bool = False
+    explanation: str | None = None
+    conflict: str | None = None
     results: list[DishDiscoveryItem]

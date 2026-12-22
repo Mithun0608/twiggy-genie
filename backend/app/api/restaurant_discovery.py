@@ -1,7 +1,10 @@
 from decimal import Decimal
+import logging
+import time
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -27,27 +30,43 @@ from backend.app.services.restaurant_discovery import (
     discover_menu_items,
     get_restaurant_menu,
 )
+from backend.app.services.search_intent import extract_search_intent
 
 router = APIRouter(prefix="/api", tags=["restaurant discovery"])
+logger = logging.getLogger(__name__)
 
 Coordinate = Annotated[Decimal | None, Query(ge=-90, le=90)]
 Longitude = Annotated[Decimal | None, Query(ge=-180, le=180)]
 
 
 @router.get("/dishes/search", response_model=DishDiscoveryRead)
-def search_menu_items(
+async def search_menu_items(
     query: str = Query(min_length=1, max_length=200),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> DishDiscoveryRead:
-    """Deterministic food discovery: every result is an available linked menu row."""
+    """AI-assisted intent extraction over authoritative catalog search."""
     cleaned_query = query.strip()
     if not cleaned_query:
         raise HTTPException(
             status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
             detail="query must not be blank",
         )
-    return discover_menu_items(session, user, cleaned_query)
+    request_id = str(uuid4())
+    started = time.monotonic()
+    stage = time.monotonic()
+    logger.info("search_stage request_id=%s stage=authentication_profile duration_ms=%d success=true", request_id, int((time.monotonic()-stage)*1000))
+    intent = await extract_search_intent(cleaned_query, request_id=request_id)
+    logger.info("search_stage request_id=%s stage=intent_extraction duration_ms=%d success=true method=%s", request_id, int((time.monotonic()-stage)*1000), "llm_extraction" if intent else "deterministic_fallback")
+    stage = time.monotonic()
+    try:
+        result = discover_menu_items(session, user, cleaned_query, intent=intent)
+    except Exception:
+        logger.exception("search_stage request_id=%s stage=database_search success=false", request_id)
+        raise HTTPException(status_code=503, detail="Catalog search is temporarily unavailable") from None
+    logger.info("search_stage request_id=%s stage=database_eligibility duration_ms=%d success=true results=%d", request_id, int((time.monotonic()-stage)*1000), len(result.results))
+    logger.info("search_stage request_id=%s stage=response_serialization duration_ms=%d success=true total_ms=%d", request_id, int((time.monotonic()-stage)*1000), int((time.monotonic()-started)*1000))
+    return result
 
 
 def _validate_destination(
