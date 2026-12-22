@@ -16,8 +16,16 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.ext.compiler import compiles
+from pgvector.sqlalchemy import Vector
 
 from backend.app.models.base import Base
+
+
+@compiles(Vector, "sqlite")
+def _compile_vector_for_sqlite(element, compiler, **kw):
+    # SQLite is used by unit tests that do not read or write vector values.
+    return "BLOB"
 
 
 def utcnow() -> datetime:
@@ -116,6 +124,7 @@ class Dish(Base):
         Index("ix_dishes_vegetarian_jain", "dietary_classification", "jain_friendly"),
         Index("ix_dishes_price_available", "price", "is_available"),
         Index("ix_dishes_source_identity", "source_type", "source_dataset", "source_id", unique=True),
+        Index("ix_dishes_embedding_hnsw", "embedding", postgresql_using="hnsw", postgresql_ops={"embedding": "vector_cosine_ops"}),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
@@ -146,6 +155,9 @@ class Dish(Base):
     allergen_information_complete: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    embedding_content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now()
     )

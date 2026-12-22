@@ -1,0 +1,16 @@
+{
+  "dataset": "twiggy-semantic-query-cases-v1",
+  "label_status": "unlabelled; no relevance judgments are asserted",
+  "queries": [
+    "chicken biryani", "aloo paratha", "masala dosa", "paneer butter masala", "fish curry",
+    "idli sambar", "veg pulao", "chole bhature", "gobi manchurian", "mutton kebab",
+    "crispy spicy food", "something crunchy with chilli", "rice dish with marinated chicken", "soft steamed South Indian breakfast", "flatbread stuffed with potato",
+    "creamy pasta for dinner", "grilled food rather than fried food", "warm and filling meal", "something light for lunch", "sweet dessert after dinner",
+    "authentic Andhra meals", "South Indian breakfast", "North Indian vegetarian dinner", "Kerala fish preparation", "Indo Chinese starters",
+    "vegetarian dishes under 200", "chicken meal below 300", "affordable dinner under 250", "food between 150 and 250", "dessert less than 100",
+    "vegetarian food", "Jain-friendly meal", "egg-free snacks", "non vegetarian biryani", "peanut-free food",
+    "food without peanuts or tree nuts", "dishes with complete allergen details", "no seafood", "mild vegetarian curry", "hot chicken starter",
+    "food near me", "quick delivery dinner", "open restaurants nearby", "South Indian food near my location", "deliverable vegetarian meals",
+    "something like chicken biryani", "similar to masala dosa", "healthy vegetarian food", "high protein dinner", "budget-friendly food with rice"
+  ]
+}

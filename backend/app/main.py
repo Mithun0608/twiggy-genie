@@ -18,6 +18,8 @@ from backend.app.api.orders import router as orders_router
 from backend.app.api.llm import router as llm_router
 from backend.app.api.location import router as location_router
 from backend.app.api.restaurant_discovery import router as restaurant_discovery_router
+from backend.app.api.recommendations import router as recommendations_router
+from backend.app.api.favorites import router as favorites_router
 from backend.app.api.routes import router
 from backend.app.core.config import get_settings
 from backend.app.mcp_server.auth import authenticate_mcp_request
@@ -86,7 +88,7 @@ app.add_middleware(
         for origin in settings.mcp_allowed_origins.split(",")
         if origin.strip()
     ],
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=[
         "Authorization",
         "Content-Type",
@@ -108,4 +110,6 @@ app.include_router(llm_router)
 app.include_router(location_router)
 app.include_router(catalog_router)
 app.include_router(restaurant_discovery_router)
+app.include_router(recommendations_router)
+app.include_router(favorites_router)
 app.router.routes.append(mcp_mount)

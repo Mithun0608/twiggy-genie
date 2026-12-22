@@ -1,0 +1,1840 @@
+{
+  "timestamp_utc": "2026-12-22T16:49:04.658370+00:00",
+  "environment": {
+    "source_database": "twiggy_genie",
+    "demo_database": "temporary isolated SQLite copy (deleted after run)",
+    "synthetic_data_note": "All demo accounts and orders are synthetic; catalog rows are copied unchanged and retain their source_type.",
+    "demo_city": "Chennai",
+    "demo_accounts": 8,
+    "catalog_rows_copied_from_source": {
+      "restaurants": 20,
+      "dishes": 500,
+      "restaurant_source_types": {
+        "synthetic": 20
+      },
+      "dish_source_types": {
+        "synthetic": 500
+      },
+      "embedded_dishes": 500,
+      "unavailable_dishes": 30,
+      "closed_restaurants": 7,
+      "delivery_disabled_restaurants": 0
+    },
+    "source_database_writes": 0
+  },
+  "demo_orders": {
+    "total": 11,
+    "delivered": 11
+  },
+  "synthetic_user_scenarios": {
+    "A": {
+      "profile": "nonveg",
+      "delivered_orders": 3,
+      "repeated_dish": "Shrikhand (Regular)"
+    },
+    "B": {
+      "profile": "nonveg",
+      "delivered_orders": 2,
+      "cuisines": [
+        "Continental",
+        "Mexican"
+      ]
+    },
+    "C": {
+      "profile": "nonveg",
+      "delivered_orders": 3,
+      "ordered_prices": [
+        "242.00",
+        "243.00",
+        "246.40"
+      ],
+      "budget": "500"
+    },
+    "D": {
+      "profile": "veg",
+      "delivered_orders": 1
+    },
+    "E": {
+      "profile": "jain",
+      "delivered_orders": 1
+    },
+    "F": {
+      "profile": "peanut allergy",
+      "allergens": [
+        "peanuts"
+      ],
+      "delivered_orders": 1
+    },
+    "G": {
+      "profile": "nonveg",
+      "delivered_orders": 0
+    },
+    "H": {
+      "profile": "nonveg",
+      "delivered_orders": 0
+    }
+  },
+  "scenario_results": [
+    {
+      "scenario": "no delivered orders and no aggregate popularity",
+      "user": "G",
+      "status_code": 200,
+      "result": {
+        "source": "popular_suggestion",
+        "personalization_available": false,
+        "applied_maximum_price": null,
+        "count": 0,
+        "results": []
+      }
+    },
+    {
+      "scenario": "repeated dish history",
+      "user": "A",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": null,
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "07fb85e9-f240-4dd5-8278-563b93909f04",
+            "dish": "Shrikhand (Regular)",
+            "price": "123.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Based on repeat purchases in your completed orders."
+          },
+          {
+            "dish_id": "e912a26e-b62a-4ba3-89df-1936aa08895e",
+            "dish": "Vada Pav (Large)",
+            "price": "119.70",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "9c72650a-03d8-4825-9c11-a61eb047fc84",
+            "dish": "Puran Poli (Regular)",
+            "price": "114.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "f098f5b4-e43a-4951-8600-a3410a7713bf",
+            "dish": "Poha (Large)",
+            "price": "133.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "2cec3c5c-275c-46c7-a1fd-ea351d77da68",
+            "dish": "Sabudana Khichdi (Regular)",
+            "price": "142.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "dbb7d007-3eeb-4b98-beca-3942060d6e33",
+            "dish": "Misal Pav (Regular)",
+            "price": "152.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "16f748c8-5cd5-4158-8c92-b39aafb23ef7",
+            "dish": "Puran Poli (Large)",
+            "price": "159.60",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "a9b2e282-15d5-4b58-94da-41fee1ab5523",
+            "dish": "Vada Pav (Regular)",
+            "price": "85.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "7fa85d29-4889-46e1-bcbb-1a695e1056bc",
+            "dish": "Egg Bhurji Pav (Regular)",
+            "price": "161.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "d095b130-6e67-4865-89f7-3d54580628a2",
+            "dish": "Pav Bhaji (Regular)",
+            "price": "171.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "different cuisine history",
+      "user": "B",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": null,
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "08106afe-a1ff-4c43-9376-695c5d299da2",
+            "dish": "Baked Potato (Large)",
+            "price": "226.80",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "0aa019dc-2bdd-4e02-925e-b3c8a6e3079c",
+            "dish": "Chicken Quesadilla (Large)",
+            "price": "446.60",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "cda859b8-f486-4233-8cef-dcca5f1c532f",
+            "dish": "Chicken Quesadilla (Regular)",
+            "price": "319.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "21b1c7eb-9f8f-4dc9-b252-2452286539b8",
+            "dish": "Baked Mac and Cheese (Large)",
+            "price": "327.60",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "ce334036-a678-401d-8f8f-be4dc1d4f793",
+            "dish": "Chicken Burrito (Regular)",
+            "price": "341.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "4a2d5b8c-8da7-4e6a-8da1-77766d1059a0",
+            "dish": "Veg Au Gratin (Large)",
+            "price": "340.20",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "db05d182-a34f-4ead-ae53-d752bb53f465",
+            "dish": "Vegetable Tacos (Large)",
+            "price": "338.80",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "8c3e1867-868c-4ed4-9bac-61e54fedd133",
+            "dish": "Fish and Chips (Regular)",
+            "price": "324.00",
+            "cuisine": "Continental",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "fish",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "698737d5-3835-4f6e-9fe7-c56306dd2d71",
+            "dish": "Veg Quesadilla (Large)",
+            "price": "369.60",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "3a334734-4705-4c83-a76f-42ddcc48413a",
+            "dish": "Veg Fajitas (Large)",
+            "price": "354.20",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "consistent price history",
+      "user": "C",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": "500.00",
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "68dfb860-86fd-4a9a-8263-805a95fef39d",
+            "dish": "Vegetable Tacos (Regular)",
+            "price": "242.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "e53882da-e6e2-4ef7-94a8-885254467231",
+            "dish": "Mexican Corn Salad (Large)",
+            "price": "246.40",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "396875cc-1ba3-46d7-88ae-291556f32850",
+            "dish": "Veg Au Gratin (Regular)",
+            "price": "243.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "b93468d5-e881-4108-a3af-77470020fa84",
+            "dish": "Veg Fajitas (Regular)",
+            "price": "253.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "28611c62-1942-4238-bf1a-a81d9cae4621",
+            "dish": "Veg Quesadilla (Regular)",
+            "price": "264.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "4e1a16e6-f26d-455e-ad23-b078ba3602a2",
+            "dish": "Nachos and Salsa (Regular)",
+            "price": "209.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "b79540ef-ed20-49fb-8afa-43ab02d4bb1f",
+            "dish": "Black Bean Enchiladas (Regular)",
+            "price": "275.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "670d432c-608b-44ae-9e56-e06a178065b5",
+            "dish": "Nachos and Salsa (Large)",
+            "price": "292.60",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "ac96b092-db3b-4bbd-bf28-890366ae10ab",
+            "dish": "Chicken Tacos (Regular)",
+            "price": "308.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "7602be86-eed4-4c3a-8227-83e3ba5664ca",
+            "dish": "Paneer Burrito Bowl (Regular)",
+            "price": "297.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "vegetarian restriction",
+      "user": "D",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": null,
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "08106afe-a1ff-4c43-9376-695c5d299da2",
+            "dish": "Baked Potato (Large)",
+            "price": "226.80",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "2d837b56-99c5-4d08-bd78-695398ebb7f8",
+            "dish": "Grilled Vegetable Sandwich (Large)",
+            "price": "239.40",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "db88d334-9bfc-4313-88ff-7eb02429bec9",
+            "dish": "Baked Mac and Cheese (Regular)",
+            "price": "234.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "9e4b8c92-ee0a-439b-abd8-dcdee3f2701d",
+            "dish": "Maharashtrian Veg Thali (Regular)",
+            "price": "237.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "d1748525-218d-4848-b44f-45db8816909b",
+            "dish": "Avial (Large)",
+            "price": "239.40",
+            "cuisine": "Kerala",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "coconut"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Kerala Kitchen Chennai 10",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "68dfb860-86fd-4a9a-8263-805a95fef39d",
+            "dish": "Vegetable Tacos (Regular)",
+            "price": "242.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "9b0eed0f-90e1-4414-843a-70e6ceaf0cca",
+            "dish": "Pav Bhaji (Large)",
+            "price": "239.40",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "d6b8fa1f-a062-4443-9215-70ec55348965",
+            "dish": "Puttu and Kadala Curry (Large)",
+            "price": "214.20",
+            "cuisine": "Kerala",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "coconut"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Kerala Kitchen Chennai 10",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "396875cc-1ba3-46d7-88ae-291556f32850",
+            "dish": "Veg Au Gratin (Regular)",
+            "price": "243.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "b93468d5-e881-4108-a3af-77470020fa84",
+            "dish": "Veg Fajitas (Regular)",
+            "price": "253.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "Jain restriction",
+      "user": "E",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": null,
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "ad336f9d-c235-4041-b9a6-01e2327e48ec",
+            "dish": "Plain Idli (Large)",
+            "price": "140.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "8ecaeb58-09f7-48f8-8cf6-b2ef6e32da91",
+            "dish": "Lemon Rice (Regular)",
+            "price": "140.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "7c1d743f-c88d-4eb1-9a99-e49092e771e6",
+            "dish": "Ven Pongal (Regular)",
+            "price": "155.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "b5505014-4c18-4c13-b2f6-f8090a7b9bef",
+            "dish": "Plain Idli (Regular)",
+            "price": "100.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "89db2bf7-5c9f-4e08-89f2-bed6844d89e2",
+            "dish": "Lemon Rice (Large)",
+            "price": "196.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "f4809823-d266-4ea7-ae19-f4c550adfb5d",
+            "dish": "Ven Pongal (Large)",
+            "price": "217.00",
+            "cuisine": "South Indian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic South Indian Kitchen Chennai 02",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "136329d6-9fe8-4199-aebf-6ae19795af24",
+            "dish": "Pesarattu (Regular)",
+            "price": "135.00",
+            "cuisine": "Andhra",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "soy"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Andhra Kitchen Chennai 05",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "24c2aa58-fa51-4ad3-9bd4-65d53478dda0",
+            "dish": "Edamame (Regular)",
+            "price": "133.00",
+            "cuisine": "Japanese",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "soy"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Japanese Kitchen Chennai 16",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "f098f5b4-e43a-4951-8600-a3410a7713bf",
+            "dish": "Poha (Large)",
+            "price": "133.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "2cec3c5c-275c-46c7-a1fd-ea351d77da68",
+            "dish": "Sabudana Khichdi (Regular)",
+            "price": "142.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "peanuts"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "peanut allergy restriction",
+      "user": "F",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": null,
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "07fb85e9-f240-4dd5-8278-563b93909f04",
+            "dish": "Shrikhand (Regular)",
+            "price": "123.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "e912a26e-b62a-4ba3-89df-1936aa08895e",
+            "dish": "Vada Pav (Large)",
+            "price": "119.70",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "9c72650a-03d8-4825-9c11-a61eb047fc84",
+            "dish": "Puran Poli (Regular)",
+            "price": "114.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "dbb7d007-3eeb-4b98-beca-3942060d6e33",
+            "dish": "Misal Pav (Regular)",
+            "price": "152.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "16f748c8-5cd5-4158-8c92-b39aafb23ef7",
+            "dish": "Puran Poli (Large)",
+            "price": "159.60",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "a9b2e282-15d5-4b58-94da-41fee1ab5523",
+            "dish": "Vada Pav (Regular)",
+            "price": "85.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "7fa85d29-4889-46e1-bcbb-1a695e1056bc",
+            "dish": "Egg Bhurji Pav (Regular)",
+            "price": "161.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "d095b130-6e67-4865-89f7-3d54580628a2",
+            "dish": "Pav Bhaji (Regular)",
+            "price": "171.00",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "5d9166c3-bbbc-49c9-ad6d-e9db2fb4ace9",
+            "dish": "Misal Pav (Large)",
+            "price": "212.80",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "5f2811f9-b5f8-4f16-870b-7b7dc9dab529",
+            "dish": "Egg Bhurji Pav (Large)",
+            "price": "226.10",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "no personal history with aggregate popularity",
+      "user": "G",
+      "status_code": 200,
+      "result": {
+        "source": "popular_suggestion",
+        "personalization_available": false,
+        "applied_maximum_price": null,
+        "count": 6,
+        "results": [
+          {
+            "dish_id": "07fb85e9-f240-4dd5-8278-563b93909f04",
+            "dish": "Shrikhand (Regular)",
+            "price": "123.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "08106afe-a1ff-4c43-9376-695c5d299da2",
+            "dish": "Baked Potato (Large)",
+            "price": "226.80",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "396875cc-1ba3-46d7-88ae-291556f32850",
+            "dish": "Veg Au Gratin (Regular)",
+            "price": "243.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "0aa019dc-2bdd-4e02-925e-b3c8a6e3079c",
+            "dish": "Chicken Quesadilla (Large)",
+            "price": "446.60",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "68dfb860-86fd-4a9a-8263-805a95fef39d",
+            "dish": "Vegetable Tacos (Regular)",
+            "price": "242.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "e53882da-e6e2-4ef7-94a8-885254467231",
+            "dish": "Mexican Corn Salad (Large)",
+            "price": "246.40",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "no personal history with aggregate popularity",
+      "user": "H",
+      "status_code": 200,
+      "result": {
+        "source": "popular_suggestion",
+        "personalization_available": false,
+        "applied_maximum_price": null,
+        "count": 6,
+        "results": [
+          {
+            "dish_id": "07fb85e9-f240-4dd5-8278-563b93909f04",
+            "dish": "Shrikhand (Regular)",
+            "price": "123.50",
+            "cuisine": "Maharashtrian",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Maharashtrian Kitchen Chennai 11",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "08106afe-a1ff-4c43-9376-695c5d299da2",
+            "dish": "Baked Potato (Large)",
+            "price": "226.80",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "396875cc-1ba3-46d7-88ae-291556f32850",
+            "dish": "Veg Au Gratin (Regular)",
+            "price": "243.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "0aa019dc-2bdd-4e02-925e-b3c8a6e3079c",
+            "dish": "Chicken Quesadilla (Large)",
+            "price": "446.60",
+            "cuisine": "Mexican",
+            "dietary_classification": "non_vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "68dfb860-86fd-4a9a-8263-805a95fef39d",
+            "dish": "Vegetable Tacos (Regular)",
+            "price": "242.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          },
+          {
+            "dish_id": "e53882da-e6e2-4ef7-94a8-885254467231",
+            "dish": "Mexican Corn Salad (Large)",
+            "price": "246.40",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "popular_suggestion",
+            "explanation": "Popular among dishes in completed orders."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "maximum price filter",
+      "user": "C",
+      "status_code": 200,
+      "result": {
+        "source": "personalized",
+        "personalization_available": true,
+        "applied_maximum_price": "200",
+        "count": 10,
+        "results": [
+          {
+            "dish_id": "5faa5cd8-3320-4d03-a658-ada787453fde",
+            "dish": "Mexican Corn Salad (Regular)",
+            "price": "176.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "4cb9173f-e070-40bc-8c36-e8cd476a5d34",
+            "dish": "Churros (Regular)",
+            "price": "165.00",
+            "cuisine": "Mexican",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Mexican Kitchen Chennai 14",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "636b4473-fb72-4b95-ae61-8c220b91819f",
+            "dish": "Caesar Salad (Regular)",
+            "price": "198.00",
+            "cuisine": "Continental",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg",
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "d0fab4b8-4553-4fa4-9287-3772e73d3de3",
+            "dish": "Veg Cutlet (Large)",
+            "price": "176.40",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "bbaec3ff-efdf-4021-bc88-eae28fd48f4f",
+            "dish": "Grilled Vegetable Sandwich (Regular)",
+            "price": "171.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "6a92f68a-456d-41c4-9694-33cb605578ae",
+            "dish": "Egg Salad (Regular)",
+            "price": "171.00",
+            "cuisine": "Continental",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "47cf0e39-19bf-402e-abab-fb1c2b8efaf5",
+            "dish": "Baked Potato (Regular)",
+            "price": "162.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "e24f9252-af7b-40d8-974e-f6c3febcbc2a",
+            "dish": "Creamy Mushroom Soup (Regular)",
+            "price": "153.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": true,
+            "allergens": [
+              "milk"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "4b24e288-40b7-47d7-9b3e-8d8b2db53f18",
+            "dish": "Veg Cutlet (Regular)",
+            "price": "126.00",
+            "cuisine": "Continental",
+            "dietary_classification": "vegetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          },
+          {
+            "dish_id": "8196ae56-90cf-44ba-b8be-5a5761d27839",
+            "dish": "Chocolate Brownie (Regular)",
+            "price": "135.00",
+            "cuisine": "Continental",
+            "dietary_classification": "eggetarian",
+            "jain_friendly": false,
+            "allergens": [
+              "egg",
+              "milk",
+              "wheat"
+            ],
+            "allergen_information_complete": true,
+            "image_verified": false,
+            "is_available": true,
+            "orderable": true,
+            "restaurant_orderable": true,
+            "restaurant": "Synthetic Continental Kitchen Chennai 15",
+            "source": "personalized",
+            "explanation": "Similar to dishes in your completed order history."
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "outside restaurant delivery radius",
+      "user": "G",
+      "status_code": 200,
+      "result": {
+        "source": "popular_suggestion",
+        "personalization_available": false,
+        "applied_maximum_price": null,
+        "count": 0,
+        "results": []
+      }
+    }
+  ],
+  "recommendation_latency_benchmark": {
+    "environment": "temporary isolated SQLite demo database; sequential warm requests",
+    "api": {
+      "samples": 100,
+      "average_ms": 114.8,
+      "median_ms": 116.002,
+      "p95_ms": 137.375,
+      "p99_ms": 143.09
+    },
+    "api_error_rate": 0.0,
+    "history_query": {
+      "samples": 100,
+      "average_ms": 2.677,
+      "median_ms": 2.697,
+      "p95_ms": 3.046,
+      "p99_ms": 3.631
+    },
+    "catalog_eligibility_queries": {
+      "samples": 100,
+      "average_ms": 28.528,
+      "median_ms": 28.081,
+      "p95_ms": 35.789,
+      "p99_ms": 35.931
+    },
+    "note": "Local in-process TestClient timings; not comparable to production PostgreSQL network/API latency."
+  },
+  "data_availability": {
+    "source_missing_embeddings": 0,
+    "missing_embedding_in_demo_copy": false,
+    "closed_dish_count_in_demo_city": 165,
+    "unavailable_dish_count_in_demo_city": 30,
+    "peanut_tagged_dish_count_in_demo_city": 20,
+    "recommendation_response_exposes_order_history": false,
+    "unauthenticated_status_code": 401
+  }
+}

@@ -31,6 +31,7 @@ from backend.app.services.restaurant_discovery import (
     get_restaurant_menu,
 )
 from backend.app.services.search_intent import extract_search_intent
+from backend.app.services.hybrid_search import retrieve_hybrid_candidates
 
 router = APIRouter(prefix="/api", tags=["restaurant discovery"])
 logger = logging.getLogger(__name__)
@@ -60,7 +61,26 @@ async def search_menu_items(
     logger.info("search_stage request_id=%s stage=intent_extraction duration_ms=%d success=true method=%s", request_id, int((time.monotonic()-stage)*1000), "llm_extraction" if intent else "deterministic_fallback")
     stage = time.monotonic()
     try:
-        result = discover_menu_items(session, user, cleaned_query, intent=intent)
+        candidate_ids, search_mode, rrf_scores, keyword_ids, semantic_ids = retrieve_hybrid_candidates(
+            session, cleaned_query, intent, request_id=request_id
+        )
+        result = discover_menu_items(
+            session, user, cleaned_query, intent=intent,
+            candidate_dish_ids=candidate_ids if candidate_ids else None,
+        )
+        if candidate_ids:
+            result.results.sort(key=lambda item: rrf_scores.get(item.dish.id, 0.0), reverse=True)
+            result.results = [item.model_copy(update={
+                "relevance_score": rrf_scores.get(item.dish.id),
+                "keyword_match": item.dish.id in keyword_ids,
+                "semantic_match": item.dish.id in semantic_ids,
+                "match_explanation": (
+                    "Matched by keyword and semantic retrieval" if item.dish.id in keyword_ids and item.dish.id in semantic_ids
+                    else "Matched by semantic similarity" if item.dish.id in semantic_ids
+                    else "Matched by catalog text search"
+                ),
+            }) for item in result.results]
+        result = result.model_copy(update={"search_mode": search_mode})
     except Exception:
         logger.exception("search_stage request_id=%s stage=database_search success=false", request_id)
         raise HTTPException(status_code=503, detail="Catalog search is temporarily unavailable") from None

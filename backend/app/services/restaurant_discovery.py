@@ -72,6 +72,8 @@ def discover_menu_items(
     query: str,
     *,
     intent: SearchIntent | None = None,
+    candidate_dish_ids: set[UUID] | None = None,
+    location_override: tuple[Decimal, Decimal] | None = None,
 ) -> DishDiscoveryRead:
     maximum_price, spice_filter, terms, minimum_rating, maximum_delivery_minutes = _discovery_filters(query)
     if intent is not None:
@@ -105,7 +107,15 @@ def discover_menu_items(
             Restaurant.delivery_available.is_(True),
         )
     )
-    city = explicit_city or ((profile.location_city or profile.default_city) if profile else None)
+    if candidate_dish_ids is not None:
+        if not candidate_dish_ids:
+            statement = statement.where(Dish.id.is_(None))
+        else:
+            statement = statement.where(Dish.id.in_(candidate_dish_ids))
+    city = explicit_city or (
+        (profile.location_city or profile.default_city)
+        if profile and location_override is None else None
+    )
     if city:
         statement = statement.where(Restaurant.city.ilike(city))
     if explicit_cuisine:
@@ -144,23 +154,26 @@ def discover_menu_items(
         statement = statement.where(Dish.dietary_classification.in_(("vegetarian", "eggetarian")))
     if (profile and profile.diet == "jain") or explicit_jain:
         statement = statement.where(Dish.jain_friendly.is_(True))
-    for term in terms:
-        statement = statement.where(Dish.name.ilike(f"%{term}%"))
+    if candidate_dish_ids is None:
+        for term in terms:
+            statement = statement.where(Dish.name.ilike(f"%{term}%"))
     statement = statement.order_by(Restaurant.rating.desc(), Dish.price, Dish.name).limit(60)
 
+    latitude = location_override[0] if location_override else (profile.current_latitude if profile else None)
+    longitude = location_override[1] if location_override else (profile.current_longitude if profile else None)
     needs_location = bool(
         maximum_delivery_minutes is not None
-        and (profile is None or profile.current_latitude is None or profile.current_longitude is None)
+        and (latitude is None or longitude is None)
     )
     results: list[DishDiscoveryItem] = []
     for dish, restaurant in session.execute(statement).all():
         if needs_location:
             continue
         delivery_estimate = None
-        if profile and profile.current_latitude is not None and profile.current_longitude is not None:
+        if latitude is not None and longitude is not None:
             delivery_estimate = estimate_delivery(
                 restaurant, dish.preparation_time_minutes,
-                profile.current_latitude, profile.current_longitude,
+                latitude, longitude,
             )
             if delivery_estimate.distance_km > float(restaurant.delivery_radius_km):
                 continue

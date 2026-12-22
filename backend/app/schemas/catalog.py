@@ -227,6 +227,10 @@ class RestaurantMenuRead(BaseModel):
 class DishDiscoveryItem(BaseModel):
     restaurant: RestaurantAvailabilityRead
     dish: MenuDishRead
+    relevance_score: float | None = None
+    keyword_match: bool | None = None
+    semantic_match: bool | None = None
+    match_explanation: str | None = None
 
 
 class DishDiscoveryRead(BaseModel):
@@ -240,4 +244,5 @@ class DishDiscoveryRead(BaseModel):
     needs_location: bool = False
     explanation: str | None = None
     conflict: str | None = None
+    search_mode: Literal["keyword", "semantic", "hybrid"] | None = None
     results: list[DishDiscoveryItem]

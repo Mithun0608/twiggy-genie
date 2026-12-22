@@ -82,6 +82,59 @@ export type DishDiscoveryResponse = {
   results: Array<{ restaurant: Restaurant; dish: Dish }>;
 };
 
+export type Recommendation = {
+  source: "personalized" | "popular_suggestion";
+  explanation: string;
+  score: number;
+  reason_codes?: string[] | null;
+  explanation_source?: "personalized" | "contextual" | "popularity_fallback" | null;
+  result: { restaurant: Restaurant; dish: Dish };
+};
+
+export type RecommendationResponse = {
+  recommendations: Recommendation[];
+  source: "personalized" | "popular_suggestion";
+  applied_maximum_price: string | number | null;
+  personalization_available: boolean;
+};
+
+export type FavoriteDish = {
+  favorite_id: string;
+  dish_id: string;
+  dish_name: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  price: string | number;
+  cuisine: string;
+  created_at: string;
+};
+
+export type FavoriteRestaurant = {
+  favorite_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  city: string;
+  cuisine: string;
+  rating: string | number;
+  created_at: string;
+};
+
+export type FavoritesResponse = { dishes: FavoriteDish[]; restaurants: FavoriteRestaurant[] };
+export type RecommendationFeedbackAction = "like" | "dislike" | "dismiss";
+export type RecommendationFeedbackEntry = {
+  dish_id: string;
+  dish_name: string;
+  action: RecommendationFeedbackAction;
+  updated_at: string;
+};
+export type RecommendationFeedbackResponse = {
+  dish_id: string;
+  action: RecommendationFeedbackAction;
+  created_at: string;
+  updated_at: string;
+};
+export type RecommendationFeedbackList = { feedback: RecommendationFeedbackEntry[] };
+
 export type Cart = {
   id: string;
   version: number;
@@ -160,10 +213,17 @@ export async function api<T>(path: string, token?: string | null, init: RequestI
     } catch {
       // The status message remains useful when the backend returns no JSON body.
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
 export function money(value: string | number): string {

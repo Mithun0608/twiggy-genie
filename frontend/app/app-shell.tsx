@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type Restaurant } from "./lib/api";
+import { api, ApiError, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type FavoriteDish, type FavoriteRestaurant, type FavoritesResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type RecommendationFeedbackAction, type RecommendationFeedbackEntry, type RecommendationFeedbackResponse, type RecommendationResponse, type Restaurant } from "./lib/api";
 import { discoveryMessage } from "./lib/discovery-message.mjs";
 
 type View = "chat" | "profile" | "orders" | "tracking";
@@ -68,6 +68,13 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [dishes, setDishes] = useState<Dish[]>([]);
+  const [recommendations, setRecommendations] = useState<RecommendationResponse | null>(null);
+  const [recommendationsState, setRecommendationsState] = useState<"loading" | "ready" | "error">("loading");
+  const [favoriteDishes, setFavoriteDishes] = useState<FavoriteDish[]>([]);
+  const [favoriteRestaurants, setFavoriteRestaurants] = useState<FavoriteRestaurant[]>([]);
+  const [feedbackEntries, setFeedbackEntries] = useState<RecommendationFeedbackEntry[]>([]);
+  const [favoritePending, setFavoritePending] = useState<string[]>([]);
+  const [feedbackPending, setFeedbackPending] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -132,6 +139,25 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
       return;
     }
     setToken(auth);
+    setRecommendationsState("loading");
+    void api<RecommendationResponse>("/api/recommendations/me", auth)
+      .then((result) => { setRecommendations(result); setRecommendationsState("ready"); })
+      .catch(() => { setRecommendations(null); setRecommendationsState("error"); });
+    void Promise.all([
+      api<FavoritesResponse>("/api/favorites/me", auth),
+      api<{ feedback: RecommendationFeedbackEntry[] }>("/api/recommendations/feedback/me", auth),
+    ]).then(([favorites, feedback]) => {
+      setFavoriteDishes(favorites.dishes);
+      setFavoriteRestaurants(favorites.restaurants);
+      setFeedbackEntries(feedback.feedback);
+    }).catch((caught) => {
+      if (caught instanceof ApiError && caught.status === 401) {
+        window.localStorage.removeItem("twiggy_token");
+        router.replace("/login");
+      } else {
+        setNotice("Some saved recommendation preferences could not be loaded. You can retry after refreshing.");
+      }
+    });
     void api<{ location: { latitude: number; longitude: number; address: string | null; city: string | null } | null }>("/api/location/current", auth)
       .then(({ location }) => {
         if (location) {
@@ -294,6 +320,84 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
         ? "Your cart already has items from another restaurant. Remove those items before adding this dish."
         : message);
     }
+  }
+
+  function setPending(setter: (value: string[] | ((current: string[]) => string[])) => void, key: string, pending: boolean) {
+    setter((current) => pending ? [...new Set([...current, key])] : current.filter((item) => item !== key));
+  }
+
+  function handleActionFailure(caught: unknown, fallback: string) {
+    if (caught instanceof ApiError && caught.status === 401) {
+      window.localStorage.removeItem("twiggy_token");
+      router.replace("/login");
+      return;
+    }
+    setError(caught instanceof Error ? caught.message : fallback);
+  }
+
+  async function toggleDishFavorite(item: { id: string; name: string; restaurant_id: string; restaurant_name: string; price: string | number; cuisine: string }) {
+    if (!token) return;
+    const key = `dish:${item.id}`;
+    if (favoritePending.includes(key)) return;
+    const previous = favoriteDishes;
+    const existing = previous.some((favorite) => favorite.dish_id === item.id);
+    setPending(setFavoritePending, key, true);
+    setFavoriteDishes(existing ? previous.filter((favorite) => favorite.dish_id !== item.id) : [{ favorite_id: `pending-${item.id}`, dish_id: item.id, dish_name: item.name, restaurant_id: item.restaurant_id, restaurant_name: item.restaurant_name, price: item.price, cuisine: item.cuisine, created_at: new Date().toISOString() }, ...previous]);
+    try {
+      if (existing) await api<void>(`/api/favorites/dishes/${item.id}`, token, { method: "DELETE" });
+      else {
+        const favorite = await api<FavoriteDish>(`/api/favorites/dishes/${item.id}`, token, { method: "PUT" });
+        setFavoriteDishes((current) => [favorite, ...current.filter((entry) => entry.dish_id !== item.id)]);
+      }
+      setNotice(existing ? `${item.name} removed from favourites.` : `${item.name} saved to favourites.`);
+    } catch (caught) {
+      setFavoriteDishes(previous);
+      handleActionFailure(caught, "Couldn't update that favourite.");
+    } finally { setPending(setFavoritePending, key, false); }
+  }
+
+  async function toggleRestaurantFavorite(item: { id: string; name: string; city: string; cuisine: string; rating: string | number }) {
+    if (!token) return;
+    const key = `restaurant:${item.id}`;
+    if (favoritePending.includes(key)) return;
+    const previous = favoriteRestaurants;
+    const existing = previous.some((favorite) => favorite.restaurant_id === item.id);
+    setPending(setFavoritePending, key, true);
+    setFavoriteRestaurants(existing ? previous.filter((favorite) => favorite.restaurant_id !== item.id) : [{ favorite_id: `pending-${item.id}`, restaurant_id: item.id, restaurant_name: item.name, city: item.city, cuisine: item.cuisine, rating: item.rating, created_at: new Date().toISOString() }, ...previous]);
+    try {
+      if (existing) await api<void>(`/api/favorites/restaurants/${item.id}`, token, { method: "DELETE" });
+      else {
+        const favorite = await api<FavoriteRestaurant>(`/api/favorites/restaurants/${item.id}`, token, { method: "PUT" });
+        setFavoriteRestaurants((current) => [favorite, ...current.filter((entry) => entry.restaurant_id !== item.id)]);
+      }
+      setNotice(existing ? `${item.name} removed from favourites.` : `${item.name} saved to favourites.`);
+    } catch (caught) {
+      setFavoriteRestaurants(previous);
+      handleActionFailure(caught, "Couldn't update that restaurant favourite.");
+    } finally { setPending(setFavoritePending, key, false); }
+  }
+
+  async function updateRecommendationFeedback(dishId: string, dishName: string, action: RecommendationFeedbackAction | null) {
+    if (!token) return;
+    const key = `feedback:${dishId}`;
+    if (feedbackPending.includes(key)) return;
+    const previous = feedbackEntries;
+    setPending(setFeedbackPending, key, true);
+    setFeedbackEntries(action ? [{ dish_id: dishId, dish_name: dishName, action, updated_at: new Date().toISOString() }, ...previous.filter((entry) => entry.dish_id !== dishId)] : previous.filter((entry) => entry.dish_id !== dishId));
+    try {
+      if (action) {
+        const saved = await api<RecommendationFeedbackResponse>(`/api/recommendations/feedback/${dishId}`, token, { method: "PUT", body: JSON.stringify({ action }) });
+        setFeedbackEntries((current) => [{ dish_id: saved.dish_id, dish_name: dishName, action: saved.action, updated_at: saved.updated_at }, ...current.filter((entry) => entry.dish_id !== dishId)]);
+        if (action === "dismiss") setRecommendations((current) => current ? { ...current, recommendations: current.recommendations.filter((entry) => entry.result.dish.id !== dishId) } : current);
+      } else {
+        await api<void>(`/api/recommendations/feedback/${dishId}`, token, { method: "DELETE" });
+        void api<RecommendationResponse>("/api/recommendations/me", token).then((result) => { setRecommendations(result); setRecommendationsState("ready"); }).catch(() => {});
+      }
+      setNotice(action === null ? "Recommendation feedback cleared." : action === "dismiss" ? "Recommendation dismissed." : "Recommendation feedback saved.");
+    } catch (caught) {
+      setFeedbackEntries(previous);
+      handleActionFailure(caught, "Couldn't save recommendation feedback.");
+    } finally { setPending(setFeedbackPending, key, false); }
   }
 
   async function selectRestaurant(restaurant: Restaurant) {
@@ -541,6 +645,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
               <div className="prompt-grid">{["Something spicy under â‚¹300", "Comfort food, vegetarian", "A quick lunch with no peanuts"].map((prompt) => <button key={prompt} className="prompt-card" onClick={() => setDraft(prompt)}><span>âœ§</span>{prompt}<Icon name="arrow" size={16} /></button>)}</div>
             </div> : <div className="message-feed">{messages.map((message, index) => { const content = revealing?.time === message.time ? revealing.content : message.content; return <article key={`${message.time}-${index}`} className={`message-row ${message.role}`}><div className="message-avatar">{message.role === "assistant" ? <span className="mini-genie">âœ³</span> : (account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{message.role === "assistant" ? "Genie" : "You"}</strong>{message.role === "assistant" && message.llm_provider && <small className="message-model">{message.llm_provider} Â· {message.llm_model}</small>}<span>{new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div><div className="message-text">{content.split("\n").map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}{revealing?.time === message.time && <span className="stream-caret" aria-label="Genie is responding" />}</div>{message.trace && message.trace.length > 0 && <details className="trace-panel"><summary><span className="trace-pulse" /> {message.trace.length} backend tool calls <span>View trace</span></summary><div className="trace-list">{message.trace.map((trace, traceIndex) => <div key={`${trace.tool}-${traceIndex}`}><span className="trace-index">0{traceIndex + 1}</span><div><strong>{trace.tool}</strong><small>{trace.result}</small></div><span className="trace-done">âœ“</span></div>)}</div></details>}{message.orderId && <Link className="inline-order-link" href={`/tracking/${message.orderId}`}>Track order <Icon name="arrow" size={15} /></Link>}</div></article>; })}{busy && !revealing && <div className="thinking-row"><span className="mini-genie">âœ³</span><div><strong>Genie is thinking</strong><span className="thinking-dots"><i /><i /><i /></span></div></div>}<div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
             {messages.length > 0 && <div className="chat-catalog"><div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
+            <RecommendationSection response={recommendations} state={recommendationsState} onAdd={addDish} favoriteDishes={favoriteDishes} favoriteRestaurants={favoriteRestaurants} feedbackEntries={feedbackEntries} favoritePending={favoritePending} feedbackPending={feedbackPending} onToggleDishFavorite={toggleDishFavorite} onToggleRestaurantFavorite={toggleRestaurantFavorite} onFeedback={updateRecommendationFeedback} />
             <form className="composer" onSubmit={(event) => void sendChat(event)}><div className="composer-top"><span><Icon name="spark" size={15} /> Genie can help with cravings, changes, and tracking</span><span>â†µ Send</span></div><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Tell Genie what youâ€™re in the mood forâ€¦" rows={2} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendChat(); } }} /><div className="composer-bottom"><span>Diet-aware Â· Real menu prices Â· Approval required</span><button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send message"><Icon name="send" size={18} /></button></div></form>
           </section>
           <aside className={mobileCart ? "cart-column show-mobile" : "cart-column"}><DestinationFields latitude={latitude} longitude={longitude} setLatitude={setLatitude} setLongitude={setLongitude} locationStatus={locationStatus} locationAddress={locationAddress} setLocationAddress={setLocationAddress} onUseLocation={useCurrentLocation} onSaveAddress={saveLocationAddress} /><CartPanel cart={cart} addresses={account.profile.addresses} preview={preview} previewAddress={previewAddress} setPreviewAddress={setPreviewAddress} busy={busy} budgetApproved={budgetApproved} setBudgetApproved={setBudgetApproved} onQuantity={changeQuantity} onPreview={createPreview} onApprove={approvePreview} onDismissPreview={() => setPreview(null)} onClose={() => setMobileCart(false)} /></aside>
@@ -554,6 +659,41 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
       </main>
     </div>
   );
+}
+
+function RecommendationSection({ response, state, onAdd, favoriteDishes, favoriteRestaurants, feedbackEntries, favoritePending, feedbackPending, onToggleDishFavorite, onToggleRestaurantFavorite, onFeedback }: { response: RecommendationResponse | null; state: "loading" | "ready" | "error"; onAdd: (dish: Dish) => void; favoriteDishes: FavoriteDish[]; favoriteRestaurants: FavoriteRestaurant[]; feedbackEntries: RecommendationFeedbackEntry[]; favoritePending: string[]; feedbackPending: string[]; onToggleDishFavorite: (item: { id: string; name: string; restaurant_id: string; restaurant_name: string; price: string | number; cuisine: string }) => void; onToggleRestaurantFavorite: (item: { id: string; name: string; city: string; cuisine: string; rating: string | number }) => void; onFeedback: (dishId: string, dishName: string, action: RecommendationFeedbackAction | null) => void }) {
+  const reasonLabels: Record<string, string> = { ordered_before: "Ordered before", ordered_repeatedly: "Ordered more than once", favorite_dish: "Saved dish", favorite_restaurant: "Saved restaurant", liked_dish: "You liked this dish", similar_to_liked_dish: "Similar to dishes you liked", similar_to_ordered_dish: "Similar to dishes you ordered", cuisine_preference: "Cuisine match", meal_period_match: "Meal period match", budget_fit: "Fits your budget", delivery_eligible: "Eligible for delivery", within_delivery_radius: "Within delivery radius", historical_price_fit: "Price preference", popular_completed_orders: "Popular choice", eligible_catalog_match: "Eligible menu match" };
+  return <section className="personal-recommendations" aria-labelledby="personal-recommendations-title" aria-busy={state === "loading"} data-testid="recommendations">
+    <div className="recommendations-heading"><div><span className="eyebrow">A LITTLE MORE PERSONAL</span><h3 id="personal-recommendations-title">Recommended for you</h3></div>{state === "ready" && response && <span className="recommendation-source">{response.source === "personalized" ? "PERSONAL PICKS" : "POPULAR PICKS"}</span>}</div>
+    {state === "loading" && <p className="recommendation-state" role="status">Finding eligible dishes…</p>}
+    {state === "error" && <p className="recommendation-state" role="status">Recommendations are unavailable right now. You can still explore the live menu or search with Genie.</p>}
+    {state === "ready" && response && response.recommendations.length === 0 && <p className="recommendation-state" role="status">No eligible recommendations are available right now. Try searching the live menu.</p>}
+    {state === "ready" && response && response.recommendations.length > 0 && <div className="recommendation-grid">
+      {response.recommendations.map((recommendation) => {
+        const { dish, restaurant } = recommendation.result;
+        return <article className="recommendation-card" data-testid="recommendation-card" key={dish.id}>
+          <FoodImage name={dish.name} src={dish.image_verified ? dish.image_url : null} className="recommendation-image" alt={dish.image_verified && dish.image_url ? `${dish.name} verified catalog image` : `${dish.name} catalog illustration`} />
+          <div className="recommendation-card-body">
+            <div className="recommendation-card-title"><strong>{dish.name}</strong><b>{money(dish.price)}</b></div>
+            <span className="recommendation-restaurant">{restaurant.name}</span>
+            <p>{recommendation.explanation?.trim() || "Selected from eligible dishes."}</p>
+            {!!recommendation.reason_codes?.length && <div className="recommendation-reasons" aria-label="Why this was suggested">{recommendation.reason_codes.slice(0, 3).map((code) => reasonLabels[code] ? <span key={code}>{reasonLabels[code]}</span> : null)}</div>}
+            <div className="recommendation-actions">
+              <button type="button" className="recommendation-action" disabled={favoritePending.includes(`dish:${dish.id}`)} aria-pressed={favoriteDishes.some((item) => item.dish_id === dish.id)} aria-label={`${favoriteDishes.some((item) => item.dish_id === dish.id) ? "Remove" : "Add"} ${dish.name} ${favoriteDishes.some((item) => item.dish_id === dish.id) ? "from" : "to"} favourites`} onClick={() => onToggleDishFavorite({ id: dish.id, name: dish.name, restaurant_id: restaurant.id, restaurant_name: restaurant.name, price: dish.price, cuisine: dish.cuisine })}>{favoritePending.includes(`dish:${dish.id}`) ? "Saving…" : favoriteDishes.some((item) => item.dish_id === dish.id) ? "♥ Saved" : "♡ Save dish"}</button>
+              <button type="button" className="recommendation-action" disabled={favoritePending.includes(`restaurant:${restaurant.id}`)} aria-pressed={favoriteRestaurants.some((item) => item.restaurant_id === restaurant.id)} aria-label={`${favoriteRestaurants.some((item) => item.restaurant_id === restaurant.id) ? "Remove" : "Add"} ${restaurant.name} ${favoriteRestaurants.some((item) => item.restaurant_id === restaurant.id) ? "from" : "to"} favourites`} onClick={() => onToggleRestaurantFavorite({ id: restaurant.id, name: restaurant.name, city: restaurant.city, cuisine: restaurant.cuisine, rating: restaurant.rating })}>{favoritePending.includes(`restaurant:${restaurant.id}`) ? "Saving…" : favoriteRestaurants.some((item) => item.restaurant_id === restaurant.id) ? "♥ Restaurant saved" : "♡ Save restaurant"}</button>
+            </div>
+            <div className="recommendation-actions feedback-actions" aria-label={`Feedback for ${dish.name}`}>
+              {(["like", "dislike", "dismiss"] as const).map((action) => <button type="button" key={action} className="recommendation-action" disabled={feedbackPending.includes(`feedback:${dish.id}`)} aria-pressed={feedbackEntries.some((entry) => entry.dish_id === dish.id && entry.action === action)} aria-label={`${action[0].toUpperCase()}${action.slice(1)} ${dish.name}`} onClick={() => onFeedback(dish.id, dish.name, action)}>{feedbackEntries.some((entry) => entry.dish_id === dish.id && entry.action === action) ? `${action[0].toUpperCase()}${action.slice(1)} ✓` : `${action[0].toUpperCase()}${action.slice(1)}`}</button>)}
+              {feedbackEntries.some((entry) => entry.dish_id === dish.id) && <button type="button" className="recommendation-action" disabled={feedbackPending.includes(`feedback:${dish.id}`)} onClick={() => onFeedback(dish.id, dish.name, null)} aria-label={`Clear feedback for ${dish.name}`}>Clear</button>}
+            </div>
+            <button type="button" className="recommendation-add" onClick={() => onAdd(dish)} aria-label={`Add ${dish.name} to cart`}><Icon name="plus" size={15} /> Add to cart</button>
+          </div>
+        </article>;
+      })}
+    </div>}
+    {!!(favoriteDishes.length || favoriteRestaurants.length) && <div className="saved-favorites" aria-label="Your saved favourites"><h4>Saved favourites</h4><div>{favoriteDishes.map((item) => <button key={`dish-${item.dish_id}`} type="button" disabled={favoritePending.includes(`dish:${item.dish_id}`)} onClick={() => onToggleDishFavorite({ id: item.dish_id, name: item.dish_name, restaurant_id: item.restaurant_id, restaurant_name: item.restaurant_name, price: item.price, cuisine: item.cuisine })} aria-label={`Remove ${item.dish_name} from favourites`}>♥ {item.dish_name} <span>Remove</span></button>)}{favoriteRestaurants.map((item) => <button key={`restaurant-${item.restaurant_id}`} type="button" disabled={favoritePending.includes(`restaurant:${item.restaurant_id}`)} onClick={() => onToggleRestaurantFavorite({ id: item.restaurant_id, name: item.restaurant_name, city: item.city, cuisine: item.cuisine, rating: item.rating })} aria-label={`Remove ${item.restaurant_name} from favourites`}>♥ {item.restaurant_name} <span>Remove</span></button>)}</div></div>}
+    {!!feedbackEntries.length && <div className="saved-favorites saved-feedback" aria-label="Your recommendation feedback"><h4>Recent feedback</h4><div>{feedbackEntries.filter((entry) => entry.action === "dismiss").map((entry) => <span key={entry.dish_id}>{entry.dish_name} dismissed <button type="button" disabled={feedbackPending.includes(`feedback:${entry.dish_id}`)} onClick={() => onFeedback(entry.dish_id, entry.dish_name, null)} aria-label={`Clear dismissed feedback for ${entry.dish_name}`}>Undo</button></span>)}</div></div>}
+  </section>;
 }
 
 function RestaurantCards({ restaurants, dishes, onAdd, onSelect, selectedRestaurant }: { restaurants: Restaurant[]; dishes: Dish[]; onAdd: (dish: Dish) => void; onSelect: (restaurant: Restaurant) => void; selectedRestaurant: string }) {
