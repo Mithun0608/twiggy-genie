@@ -53,13 +53,17 @@ def create_order_preview(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> OrderPreviewRead:
+    latitude = request.destination_latitude if request.destination_latitude is not None else (user.profile.current_latitude if user.profile else None)
+    longitude = request.destination_longitude if request.destination_longitude is not None else (user.profile.current_longitude if user.profile else None)
+    if latitude is None or longitude is None:
+        raise HTTPException(status_code=422, detail="Detect or set a delivery location before creating an order preview.")
     try:
         return preview_order(
             session,
             user,
             delivery_address_id=request.delivery_address_id,
-            destination_latitude=request.destination_latitude,
-            destination_longitude=request.destination_longitude,
+            destination_latitude=latitude,
+            destination_longitude=longitude,
         )
     except OrderNotFound as error:
         raise HTTPException(

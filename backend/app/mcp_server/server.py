@@ -125,6 +125,8 @@ def _event_sort_key(event: OrderEvent) -> tuple[datetime, int, str]:
 def search_restaurants(
     city: Annotated[str | None, Field(max_length=100, description="Exact city filter.")] = None,
     cuisine: Annotated[str | None, Field(max_length=100, description="Exact cuisine filter.")] = None,
+    restaurant_name: Annotated[str | None, Field(max_length=160, description="Restaurant name preference.")] = None,
+    dish_query: Annotated[str | None, Field(max_length=160, description="Requested dish or menu-item terms.")] = None,
     dietary_classification: Literal["vegetarian", "eggetarian", "non_vegetarian"] | None = None,
     maximum_dish_price: Annotated[Decimal | None, Field(ge=0, le=1_000_000)] = None,
     minimum_rating: Annotated[Decimal | None, Field(ge=0, le=5)] = None,
@@ -137,23 +139,35 @@ def search_restaurants(
     offset: Annotated[int, Field(ge=0)] = 0,
 ) -> RestaurantSearchResult:
     """Search stored restaurants with catalog, availability, and delivery filters."""
-    _validate_destination(
-        destination_latitude,
-        destination_longitude,
-        maximum_delivery_eta_minutes,
-    )
+    _validate_destination(destination_latitude, destination_longitude)
     cleaned_city = city.strip() if city is not None else None
     cleaned_cuisine = cuisine.strip() if cuisine is not None else None
+    cleaned_restaurant_name = restaurant_name.strip() if restaurant_name is not None else None
+    cleaned_dish_query = dish_query.strip() if dish_query is not None else None
     if city is not None and not cleaned_city:
         raise_structured_error("INVALID_CITY", "City must not be blank")
     if cuisine is not None and not cleaned_cuisine:
         raise_structured_error("INVALID_CUISINE", "Cuisine must not be blank")
+    if restaurant_name is not None and not cleaned_restaurant_name:
+        raise_structured_error("INVALID_RESTAURANT_NAME", "Restaurant name must not be blank")
+    if dish_query is not None and not cleaned_dish_query:
+        raise_structured_error("INVALID_DISH_QUERY", "Dish query must not be blank")
 
-    with authenticated_session() as (session, _):
+    with authenticated_session() as (session, user):
+        profile = user.profile
+        if profile is not None:
+            cleaned_city = cleaned_city or profile.location_city or profile.default_city
+            if destination_latitude is None:
+                destination_latitude = profile.current_latitude
+            if destination_longitude is None:
+                destination_longitude = profile.current_longitude
+        _validate_destination(destination_latitude, destination_longitude, maximum_delivery_eta_minutes)
         matches = discover_restaurants(
             session,
             city=cleaned_city,
             cuisine=cleaned_cuisine,
+            restaurant_name=cleaned_restaurant_name,
+            dish_query=cleaned_dish_query,
             dietary_classification=dietary_classification,
             maximum_dish_price=maximum_dish_price,
             minimum_rating=minimum_rating,
@@ -230,18 +244,22 @@ def view_cart() -> CartRead:
 @mcp.tool()
 def preview_order(
     delivery_address_id: UUID,
-    destination_latitude: Annotated[Decimal, Field(ge=-90, le=90)],
-    destination_longitude: Annotated[Decimal, Field(ge=-180, le=180)],
+    destination_latitude: Annotated[Decimal | None, Field(ge=-90, le=90)] = None,
+    destination_longitude: Annotated[Decimal | None, Field(ge=-180, le=180)] = None,
 ) -> OrderPreviewRead:
     """Create a real expiring confirmation for the user's current cart."""
     with authenticated_session() as (session, user):
+        latitude = destination_latitude if destination_latitude is not None else (user.profile.current_latitude if user.profile else None)
+        longitude = destination_longitude if destination_longitude is not None else (user.profile.current_longitude if user.profile else None)
+        if latitude is None or longitude is None:
+            raise_structured_error("LOCATION_REQUIRED", "Detect or set a delivery location before previewing the order")
         try:
             return preview_order_service(
                 session,
                 user,
                 delivery_address_id=delivery_address_id,
-                destination_latitude=destination_latitude,
-                destination_longitude=destination_longitude,
+                destination_latitude=latitude,
+                destination_longitude=longitude,
             )
         except OrderNotFound as error:
             raise_structured_error("ADDRESS_NOT_FOUND", str(error))

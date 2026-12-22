@@ -27,6 +27,7 @@ export type Account = {
 };
 
 export type Restaurant = {
+  image_url?: string | null;
   id: string;
   name: string;
   city: string;
@@ -38,9 +39,13 @@ export type Restaurant = {
   delivery_fee: string | number;
   is_open: boolean;
   can_accept_orders: boolean;
+  estimated_delivery?: { distance_km: number; total_eta_minutes: number } | null;
 };
 
 export type Dish = {
+  image_url?: string | null;
+  image_source?: string | null;
+  image_category?: string | null;
   id: string;
   restaurant_id: string;
   name: string;
@@ -53,6 +58,18 @@ export type Dish = {
   is_available: boolean;
   orderable: boolean;
   estimated_delivery?: { total_eta_minutes: number } | null;
+};
+
+export type DishDiscoveryResponse = {
+  query: string;
+  maximum_price: string | number | null;
+  spice_filter: "spicy" | "mild" | null;
+  dietary_filter?: Dish["dietary_classification"] | null;
+  cuisine_filter?: string | null;
+  minimum_rating?: string | number | null;
+  maximum_delivery_minutes?: number | null;
+  needs_location: boolean;
+  results: Array<{ restaurant: Restaurant; dish: Dish }>;
 };
 
 export type Cart = {
@@ -109,7 +126,12 @@ export type GenieReply = {
   order_id: string | null;
   preview: Preview | null;
   trace: Array<{ tool: string; arguments: Record<string, unknown>; result: string }>;
+  llm_provider?: string | null;
+  llm_model?: string | null;
 };
+
+export type LLMProvider = { provider: string; model: string | null; configured: boolean; tool_calling: boolean; status?: string };
+export type LLMConfig = { mode: "auto" | "manual"; provider: string; model: string | null };
 
 export const API_BASE = "";
 

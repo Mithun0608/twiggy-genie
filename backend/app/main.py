@@ -2,6 +2,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware.base import RequestResponseEndpoint
@@ -13,11 +15,14 @@ from backend.app.api.genie import router as genie_router
 from backend.app.api.cart import router as cart_router
 from backend.app.api.catalog import router as catalog_router
 from backend.app.api.orders import router as orders_router
+from backend.app.api.llm import router as llm_router
+from backend.app.api.location import router as location_router
 from backend.app.api.restaurant_discovery import router as restaurant_discovery_router
 from backend.app.api.routes import router
 from backend.app.core.config import get_settings
 from backend.app.mcp_server.auth import authenticate_mcp_request
 from backend.app.mcp_server.server import mcp
+from pathlib import Path
 
 settings = get_settings()
 mcp_transport_security = TransportSecuritySettings(
@@ -54,6 +59,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+if settings.image_storage_backend.casefold() == "local":
+    image_directory = Path(settings.image_storage_path).resolve()
+    image_directory.mkdir(parents=True, exist_ok=True)
+    app.mount("/static/food-images", StaticFiles(directory=str(image_directory)), name="food-images")
+
+
+@app.get("/", include_in_schema=False)
+async def api_home() -> RedirectResponse:
+    """Send browser visits to the interactive API documentation."""
+    return RedirectResponse(url="/docs")
+
 
 @app.middleware("http")
 async def authenticate_mcp(
@@ -88,6 +104,8 @@ app.include_router(auth_router)
 app.include_router(genie_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
+app.include_router(llm_router)
+app.include_router(location_router)
 app.include_router(catalog_router)
 app.include_router(restaurant_discovery_router)
 app.router.routes.append(mcp_mount)

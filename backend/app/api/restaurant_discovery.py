@@ -7,12 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
+from backend.app.api.auth import get_current_user
+from backend.app.models import User
 from backend.app.repositories.catalog import (
     get_restaurant,
     list_dishes,
 )
 from backend.app.schemas.catalog import (
     DietaryClassification,
+    DishDiscoveryRead,
     RestaurantAvailabilityRead,
     RestaurantMenuRead,
     RestaurantRead,
@@ -21,6 +24,7 @@ from backend.app.schemas.catalog import (
 from backend.app.services.restaurant_discovery import (
     build_restaurant_availability,
     discover_restaurants,
+    discover_menu_items,
     get_restaurant_menu,
 )
 
@@ -28,6 +32,22 @@ router = APIRouter(prefix="/api", tags=["restaurant discovery"])
 
 Coordinate = Annotated[Decimal | None, Query(ge=-90, le=90)]
 Longitude = Annotated[Decimal | None, Query(ge=-180, le=180)]
+
+
+@router.get("/dishes/search", response_model=DishDiscoveryRead)
+def search_menu_items(
+    query: str = Query(min_length=1, max_length=200),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> DishDiscoveryRead:
+    """Deterministic food discovery: every result is an available linked menu row."""
+    cleaned_query = query.strip()
+    if not cleaned_query:
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="query must not be blank",
+        )
+    return discover_menu_items(session, user, cleaned_query)
 
 
 def _validate_destination(
@@ -63,6 +83,8 @@ def _clean_filter(value: str | None, field_name: str) -> str | None:
 def search_restaurants(
     city: str | None = Query(default=None, max_length=100),
     cuisine: str | None = Query(default=None, max_length=100),
+    restaurant_name: str | None = Query(default=None, max_length=160),
+    dish_query: str | None = Query(default=None, max_length=160),
     dietary_classification: DietaryClassification | None = None,
     maximum_dish_price: Decimal | None = Query(
         default=None, ge=0, le=1_000_000
@@ -88,6 +110,8 @@ def search_restaurants(
         session,
         city=_clean_filter(city, "city"),
         cuisine=_clean_filter(cuisine, "cuisine"),
+        restaurant_name=_clean_filter(restaurant_name, "restaurant_name"),
+        dish_query=_clean_filter(dish_query, "dish_query"),
         dietary_classification=dietary_classification,
         maximum_dish_price=maximum_dish_price,
         minimum_rating=minimum_rating,

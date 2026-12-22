@@ -45,6 +45,11 @@ async def chat(
                     "default_food_budget": str(profile.default_food_budget),
                     "city": profile.default_city,
                     "addresses": list(profile.saved_addresses or []),
+                    "location_latitude": profile.current_latitude,
+                    "location_longitude": profile.current_longitude,
+                    "location_city": profile.location_city,
+                    "llm_mode": profile.llm_mode or settings.llm_mode,
+                    "llm_provider": profile.llm_provider or settings.llm_provider,
                 },
             },
             config={
@@ -71,4 +76,6 @@ async def chat(
         order_id=UUID(str(order_id)) if order_id else None,
         preview=result.get("preview"),
         trace=result.get("trace", []),
+        llm_provider=result.get("llm_provider"),
+        llm_model=result.get("llm_model"),
     )

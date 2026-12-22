@@ -69,15 +69,73 @@
 }
 
 .cart-column {
+  position: sticky;
+  top: 84px;
+  height: calc(100vh - 84px);
   max-height: calc(100vh - 84px);
-  overflow-y: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .cart-panel {
-  position: static;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   height: auto;
   max-height: none;
-  overflow: visible;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-column { height: calc(100vh - 84px); overflow-y: auto; overscroll-behavior: contain; }
+.cart-lines { flex: 0 0 auto; min-height: 54px; max-height: 28vh; overflow-y: auto; overscroll-behavior: contain; }
+.restaurant-image, .dish-image { overflow: hidden; }
+.card-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.restaurant-image::after, .dish-image::after { pointer-events: none; }
+
+@media (min-width: 651px) {
+  .sidebar { position: sticky; top: 0; height: 100vh; min-height: 0; }
+  .chat-column { padding-bottom: 175px; }
+}
+
+/* Give the existing hierarchy more room without making secondary labels compete. */
+.topbar h1 { font-size: 25px; }
+.top-kicker, .eyebrow { font-size: 10px; }
+.side-nav a { font-size: 14px; }
+.new-chat { font-size: 14px; }
+.conversation { font-size: 13px; }
+.message-text { font-size: 16px; line-height: 1.75; }
+.message-meta strong { font-size: 14px; }
+.message-meta span, .trace-panel summary { font-size: 12px; }
+.recommendations-heading h3 { font-size: 20px; }
+.restaurant-image { height: 112px; }
+.restaurant-card-copy strong { font-size: 16px; }
+.restaurant-card-copy small { font-size: 13px; }
+.dish-image { height: 145px; }
+.dish-copy strong { font-size: 16px; }
+.dish-copy .dish-restaurant-match { height: auto; margin: 0 0 4px; color: #32724e; font-size: 11px; font-weight: 700; }
+.dish-copy small { height: auto; min-height: 38px; font-size: 13px; }
+.dish-card-bottom b { font-size: 18px; }
+.dish-card-bottom button { width: 34px; height: 34px; }
+.destination-box label { font-size: 12px; }
+.destination-box input, .cart-address-select select { font-size: 13px; min-height: 38px; }
+.destination-box > small { font-size: 11px; }
+.cart-heading h2 { font-size: 22px; }
+.cart-line-main strong, .cart-line > b { font-size: 14px; }
+.cart-line-main small { font-size: 12px; }
+.image-provenance { position: absolute; z-index: 1; right: 7px; bottom: 7px; padding: 3px 6px; border-radius: 999px; color: #fff; background: #18271ccc; font-size: 9px; font-weight: 700; }
+.cart-breakdown > div { font-size: 13px; }
+.cart-total { font-size: 15px !important; }
+.button, .full-button { font-size: 14px; min-height: 42px; }
+
+@media (max-width: 650px) {
+  .chat-column { height: auto; min-height: calc(100vh - 68px); overflow: visible; }
+  .cart-column.show-mobile { height: 100vh; max-height: 100vh; overflow-y: auto; }
+  .restaurant-image { height: 100px; }
+  .dish-image { height: 125px; }
+  .message-text { font-size: 15px; }
 }
 
 @media (max-width: 650px) {

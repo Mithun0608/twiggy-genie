@@ -45,6 +45,12 @@ def _read_records(path: Path, collection_name: str) -> list[dict[str, object]]:
                 f"'{collection_name}' array"
             )
         return payload
+    if suffix == ".parquet":
+        try:
+            import pyarrow.parquet as parquet
+        except ImportError as error:
+            raise RuntimeError("Parquet imports require pyarrow (listed in requirements.txt)") from error
+        return parquet.read_table(path).to_pylist()
     raise ValueError(f"Unsupported dataset file extension: {path.suffix}")
 
 

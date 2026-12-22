@@ -19,8 +19,28 @@ class Settings(BaseSettings):
     )
     mcp_server_url: str = "http://127.0.0.1:8000/mcp"
     genie_api_url: str = "http://127.0.0.1:8000"
-    openai_api_key: str | None = None
-    genie_model: str = "gpt-4.1-mini"
+    llm_mode: str = "auto"
+    llm_provider: str = "groq"
+    llm_fallback_order: str = "gemini,openrouter,ollama"
+    groq_api_key: str | None = None
+    groq_model: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str | None = None
+    openrouter_api_key: str | None = None
+    openrouter_model: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str | None = None
+    location_reverse_geocode_url: str = "https://nominatim.openstreetmap.org/reverse"
+    location_reverse_geocode_api_key: str | None = None
+    location_reverse_geocode_key_param: str = "key"
+    location_forward_geocode_url: str = "https://nominatim.openstreetmap.org/search"
+    image_storage_backend: str = "local"
+    image_storage_path: str = "backend/static/food-images"
+    image_public_base_url: str = ""
+    supabase_url: str | None = None
+    supabase_service_role_key: str | None = None
+    supabase_storage_bucket: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

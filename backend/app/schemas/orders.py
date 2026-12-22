@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.app.schemas.auth import AddressRead
 from backend.app.schemas.catalog import DeliveryEstimate
@@ -22,8 +22,14 @@ class OrderPreviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     delivery_address_id: UUID
-    destination_latitude: Decimal = Field(ge=-90, le=90)
-    destination_longitude: Decimal = Field(ge=-180, le=180)
+    destination_latitude: Decimal | None = Field(default=None, ge=-90, le=90)
+    destination_longitude: Decimal | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def coordinate_pair(self) -> "OrderPreviewRequest":
+        if (self.destination_latitude is None) != (self.destination_longitude is None):
+            raise ValueError("Destination latitude and longitude must be supplied together.")
+        return self
 
 
 class OrderCreateRequest(BaseModel):

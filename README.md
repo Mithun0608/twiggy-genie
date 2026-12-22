@@ -192,7 +192,7 @@ Example MCP calls (UUID values must come from actual server results):
 {"tool":"get_menu","arguments":{"restaurant_id":"<restaurant UUID>"}}
 {"tool":"add_to_cart","arguments":{"dish_id":"<dish UUID>","quantity":1}}
 {"tool":"view_cart","arguments":{}}
-{"tool":"preview_order","arguments":{"delivery_address_id":"<saved address UUID>","destination_latitude":12.9716,"destination_longitude":77.5946}}
+{"tool":"preview_order","arguments":{"delivery_address_id":"<saved address UUID>","destination_latitude":"<lat>","destination_longitude":"<lon>"}}
 {"tool":"place_order","arguments":{"confirmation_id":"<confirmation UUID returned by preview_order>"}}
 {"tool":"track_order","arguments":{"order_id":"<order UUID returned by place_order>"}}
 {"tool":"cancel_order","arguments":{"order_id":"<order UUID returned by place_order>"}}
@@ -242,7 +242,7 @@ Run MCP-specific tests and the whole backend suite with:
 ## Genie ordering agent
 
 Genie is a LangGraph workflow exposed at `POST /api/genie/chat`. Set
-`OPENAI_API_KEY` and optionally `GENIE_MODEL` in `.env`; the model extracts
+At least one supported provider must be configured in `.env`; the selected model extracts
 intent and constraints into a typed schema. The graph retrieves the signed-in
 user's profile and addresses, then calls the same authenticated MCP endpoint
 and the existing REST cart endpoints for quantity changes and removals. The
@@ -256,7 +256,7 @@ the REST API. Create a stable conversation id and reuse it for every turn:
 $conversationId = [guid]::NewGuid().ToString()
 $requestBody = @{
   conversation_id = $conversationId
-  message = 'Order something spicy under ₹300 in 30 minutes, no peanuts, vegetarian. My delivery coordinates are 12.9716, 77.5946.'
+  message = 'Order something spicy under ₹300 in 30 minutes, no peanuts, vegetarian, near my saved delivery location.'
 } | ConvertTo-Json
 Invoke-RestMethod `
   -Method Post `
@@ -293,7 +293,7 @@ The importer also accepts canonical JSON files and requires explicit source
 provenance. See [docs/DATA_IMPORT.md](docs/DATA_IMPORT.md) for the formats,
 commands, retrieval endpoints, and source-label rules. See
 [docs/DATABASE.md](docs/DATABASE.md) for the schema. The synthetic fixture
-contains 120 restaurants across six cities, 3,000 dishes, and 40 evaluation
+contains 120 restaurants across six cities and 20 cuisine categories, 3,000 dishes, and 40 evaluation
 intents.
 
 ## Frontend setup
@@ -310,14 +310,15 @@ The app is available at <http://localhost:3000>. Signup, login, Genie chat,
 profile, order history, and order tracking are available from the responsive
 dashboard.
 
-Set `BACKEND_API_URL` for a non-local API before building or starting Next.js;
-the Next rewrite forwards `/api/*` requests to that FastAPI origin. The browser
-stores only the signed bearer token and calls the authenticated profile, cart,
-Genie, and order routes through this same origin. Genie natural-language chat
-also requires a valid `OPENAI_API_KEY` in the backend environment. Without it,
-the backend returns an explanatory chat error; the UI does not invent an agent
-reply. Saved addresses do not include delivery coordinates, so the cart asks
-for latitude and longitude before creating a route estimate and order preview.
+For deployment, set `BACKEND_API_URL` in the frontend host's build environment
+to the publicly reachable FastAPI base URL. The Next rewrite forwards `/api/*`
+requests server-to-server, so the browser uses the frontend's origin and does
+not need a direct cross-origin API connection. Keep database credentials and
+LLM provider keys in the backend host's environment only. Browser location
+access requires user permission and HTTPS (localhost is also allowed); the
+delivery panel uses it to fill the location for route estimates. Users can
+still enter coordinates manually if location access is unavailable. Genie also
+requires at least one configured provider on the backend.
 
 ## Basic checks
 
@@ -341,3 +342,64 @@ This project includes authentication, catalog retrieval, cart and order
 workflows, the remote MCP adapter, the LangGraph Genie ordering agent, data
 importer, and synthetic development fixtures. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for component responsibilities.
+
+## Multi-provider LLM configuration
+
+Genie supports Groq, Google Gemini, OpenRouter, and local Ollama through one
+provider manager and the same LangGraph ordering workflow. Configure model IDs
+for models that support structured output/tool calling in your provider's
+current catalog; the application does not hardcode model IDs.
+
+Set `LLM_MODE=auto` to try `LLM_PROVIDER` first and then the comma-separated
+`LLM_FALLBACK_ORDER`. Set `LLM_MODE=manual` to keep each user's selected
+provider. Fallback takes place during intent parsing, before any commerce tool
+runs. User selections are stored on that user's profile; API keys remain in the
+backend `.env` and are never sent to the browser.
+
+Set any provider's credentials and model in the root `.env`:
+
+```env
+LLM_MODE=auto
+LLM_PROVIDER=groq
+LLM_FALLBACK_ORDER=gemini,openrouter,ollama
+GROQ_API_KEY=
+GROQ_MODEL=
+GEMINI_API_KEY=
+GEMINI_MODEL=
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=
+```
+
+Ollama does not need a hosted API key, but its local service and chosen model
+must be available. The signed-in Preferences page lets each user select a
+configured provider and mode and run a real connection test. `GET /api/llm/status`
+reports configuration state; it does not claim connectivity until a test runs.
+The provider test endpoint is limited to one request per user/provider every
+30 seconds. No live provider is considered tested by mocked tests.
+
+After updating dependencies and `.env`, apply database migrations with
+`python -m alembic -c backend/alembic.ini upgrade head`. Existing profile
+records remain valid and use the server defaults until a user saves a choice.
+
+Delivery location uses browser permission on demand and stores the coordinates
+on the authenticated user's profile. The backend reverse-geocodes with
+`LOCATION_REVERSE_GEOCODE_URL` (default OpenStreetMap Nominatim) and can use
+`LOCATION_REVERSE_GEOCODE_API_KEY` plus `LOCATION_REVERSE_GEOCODE_KEY_PARAM`
+for a compatible configured service. Manual address lookup uses
+`LOCATION_FORWARD_GEOCODE_URL`. Geocoding failure does not discard coordinates.
+For a hosted public Nominatim deployment, observe that service's usage policy
+and configure a suitable geocoding service for expected traffic.
+
+### Provider verification status
+
+Automated backend tests use mocked providers and do not incur API usage.
+Provider adapter construction was smoke-tested locally for all four integration
+classes. No live credentials or Ollama service were available during this run,
+so live chat, structured output, and ordering workflows have not been verified
+against any provider yet. Use each provider's **Test** button after configuring
+its server-side environment values.
+
+For separate frontend/backend hosting, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

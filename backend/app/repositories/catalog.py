@@ -1,7 +1,8 @@
 from decimal import Decimal
+import re
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.models import Dish, Restaurant
@@ -35,8 +36,10 @@ def search_restaurant_candidates(
     *,
     city: str | None = None,
     cuisine: str | None = None,
+    restaurant_name: str | None = None,
     dietary_classification: str | None = None,
     maximum_dish_price: Decimal | None = None,
+    dish_query: str | None = None,
     minimum_rating: Decimal | None = None,
     is_open: bool | None = None,
     jain_friendly: bool | None = None,
@@ -50,6 +53,33 @@ def search_restaurant_candidates(
         matching_dishes.append(Dish.price <= maximum_dish_price)
     if jain_friendly is not None:
         matching_dishes.append(Dish.jain_friendly.is_(jain_friendly))
+    # Search the actual menu before paginating restaurants. Without this, a
+    # restaurant can be returned even when none of its dishes match the food
+    # request, and relevant restaurants can be pushed beyond the result limit.
+    ignored_words = {
+        "a", "an", "the", "me", "my", "some", "good", "best", "nice",
+        "find", "give", "gives", "want", "please", "food", "dish", "dishes",
+        "restaurant", "restaurants", "restro", "which", "serves", "serve",
+        "serving", "under", "below", "less", "than", "with", "and", "for",
+        "near", "spicy", "mild", "hot", "healthy", "something", "any", "that",
+        "has", "have", "show", "recommend", "suggest", "breakfast", "meal",
+        "veg", "vegetarian", "jain",
+    }
+    query_terms = [
+        term for term in re.findall(r"[a-z0-9]+", dish_query.casefold())
+        if term not in ignored_words and not term.isdigit()
+    ] if dish_query else []
+    term_aliases = {
+        "sweet": ("sweet", "cake", "brownie", "jamun", "halwa", "ice cream", "muffin", "tart"),
+    }
+    for term in query_terms:
+        alternatives = term_aliases.get(term)
+        if alternatives:
+            matching_dishes.append(
+                or_(*(Dish.name.ilike(f"%{alternative}%") for alternative in alternatives))
+            )
+        else:
+            matching_dishes.append(Dish.name.ilike(f"%{term}%"))
 
     minimum_preparation = (
         select(func.min(Dish.preparation_time_minutes))
@@ -64,6 +94,8 @@ def search_restaurant_candidates(
         statement = statement.where(Restaurant.city.ilike(city))
     if cuisine is not None:
         statement = statement.where(Restaurant.cuisine.ilike(cuisine))
+    if restaurant_name is not None:
+        statement = statement.where(Restaurant.name.ilike(f"%{restaurant_name}%"))
     if minimum_rating is not None:
         statement = statement.where(Restaurant.rating >= minimum_rating)
     if is_open is not None:
@@ -71,7 +103,7 @@ def search_restaurant_candidates(
 
     if any(
         value is not None
-        for value in (dietary_classification, maximum_dish_price, jain_friendly)
+        for value in (dietary_classification, maximum_dish_price, jain_friendly, query_terms)
     ):
         statement = statement.where(minimum_preparation.is_not(None))
     if limit is not None:

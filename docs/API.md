@@ -5,6 +5,20 @@ the catalog database. They do not generate or substitute catalog entries.
 
 ## Endpoints
 
+### Authenticated delivery location
+
+`POST /api/location/detect` saves browser-provided latitude, longitude, accuracy,
+and capture timestamp for the authenticated user. `POST /api/location/reverse-geocode`
+returns an approximate address and stores it when the configured geocoder responds;
+coordinates remain saved if address lookup fails. `POST /api/location/lookup`
+resolves a user-entered address when browser permission is denied. `GET /api/location/current`
+returns only that user's location, and `PUT /api/location/update` changes the
+selected coordinates/address. Reverse-geocoder credentials remain backend-only.
+
+Coordinates are validated to latitude -90..90 and longitude -180..180. A saved
+location is used by authenticated MCP restaurant search and as the order-preview
+destination when the request does not include explicit coordinates.
+
 ### `POST /api/genie/chat`
 
 Requires the user's bearer token. Send the same `conversation_id` on each
@@ -18,11 +32,17 @@ POST /api/genie/chat
 Authorization: Bearer <access_token>
 Content-Type: application/json
 
-{"conversation_id":"00000000-0000-0000-0000-000000000001","message":"Find a vegetarian spicy meal under 300. Coordinates are 12.9716, 77.5946."}
+{"conversation_id":"00000000-0000-0000-0000-000000000001","message":"Find a vegetarian spicy meal under 300 near my saved delivery location."}
 ```
 
-Configure `OPENAI_API_KEY` and optionally `GENIE_MODEL` in `.env`. The graph
-does not retain conversation state across API process restarts.
+Configure at least one provider in `.env` using the multi-provider settings in
+the README. The graph does not retain conversation state across API process
+restarts.
+
+Authenticated LLM settings are available at `GET /api/llm/providers`,
+`GET /api/llm/status`, `GET /api/llm/config`, and `PUT /api/llm/config`.
+`POST /api/llm/providers/{provider}/test` runs a real, short provider request.
+Provider API keys are never returned by these endpoints.
 
 ### `GET /api/restaurants`
 
@@ -33,6 +53,8 @@ Returns matching restaurants, ordered by name. Each result includes
 |---|---|
 | `city` | Exact city match, case-insensitive |
 | `cuisine` | Exact restaurant cuisine match, case-insensitive |
+| `restaurant_name` | Case-insensitive partial restaurant name preference |
+| `dish_query` | Search terms that must appear in an available menu item name |
 | `dietary_classification` | `vegetarian`, `eggetarian` (egg-only), or `non_vegetarian`; requires an available matching dish |
 | `maximum_dish_price` | Include restaurants with an available matching dish at or below this price |
 | `minimum_rating` | Minimum restaurant rating from 0 to 5 |
@@ -45,7 +67,7 @@ Returns matching restaurants, ordered by name. Each result includes
 Example:
 
 ```http
-GET /api/restaurants?city=Bengaluru&cuisine=North%20Indian&dietary_classification=vegetarian&maximum_dish_price=300&minimum_rating=4.2&is_open=true&jain_friendly=true&destination_latitude=12.9716&destination_longitude=77.5946&maximum_delivery_eta_minutes=45
+GET /api/restaurants?city=Bengaluru&cuisine=North%20Indian&dish_query=paneer&dietary_classification=vegetarian&maximum_dish_price=300&minimum_rating=4.2&is_open=true&jain_friendly=true&destination_latitude=%3Clat%3E&destination_longitude=%3Clon%3E&maximum_delivery_eta_minutes=45
 ```
 
 Each `estimated_delivery` contains the distance, dish preparation time, travel
@@ -68,7 +90,7 @@ are excluded. Add both destination coordinates to get a per-dish delivery
 estimate:
 
 ```http
-GET /api/restaurants/00000000-0000-0000-0000-000000000001/menu?destination_latitude=12.9716&destination_longitude=77.5946
+GET /api/restaurants/00000000-0000-0000-0000-000000000001/menu?destination_latitude=%3Clat%3E&destination_longitude=%3Clon%3E
 ```
 
 Each menu dish includes `orderable`. Closed restaurants and restaurants that
@@ -145,8 +167,8 @@ Content-Type: application/json
 
 {
   "delivery_address_id": "00000000-0000-0000-0000-000000000001",
-  "destination_latitude": 12.9716,
-  "destination_longitude": 77.5946
+  "destination_latitude": "<lat>",
+  "destination_longitude": "<lon>"
 }
 ```
 

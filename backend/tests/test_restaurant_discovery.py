@@ -130,6 +130,7 @@ def catalog_client(
         session.flush()
         dishes = [
             _dish(restaurants["veg"], "D-VEG", "Veg Bowl", "100", 15, "vegetarian", True),
+            _dish(restaurants["veg"], "D-PANEER", "Spicy Paneer Curry", "180", 20, "vegetarian", False),
             _dish(restaurants["veg"], "D-CHICKEN", "Chicken Bowl", "250", 30, "non_vegetarian", False),
             _dish(
                 restaurants["veg"],
@@ -227,6 +228,37 @@ def test_restaurant_search_filters_actual_records(catalog_client) -> None:
     assert cheap_unavailable_only.json() == []
 
 
+def test_restaurant_search_matches_requested_menu_items(catalog_client) -> None:
+    client, restaurant_ids = catalog_client
+
+    matching = client.get(
+        "/api/restaurants",
+        params={"city": "Bengaluru", "dish_query": "find spicy paneer dishes"},
+    )
+    assert matching.status_code == 200
+    assert [item["id"] for item in matching.json()] == [str(restaurant_ids["veg"])]
+
+    absent = client.get(
+        "/api/restaurants",
+        params={"city": "Bengaluru", "dish_query": "fish curry"},
+    )
+    assert absent.status_code == 200
+    assert absent.json() == []
+
+    preferred_restaurant = client.get(
+        "/api/restaurants",
+        params={
+            "city": "Bengaluru",
+            "restaurant_name": "Veg Kitchen",
+            "minimum_rating": 4.5,
+        },
+    )
+    assert preferred_restaurant.status_code == 200
+    assert [item["id"] for item in preferred_restaurant.json()] == [
+        str(restaurant_ids["veg"])
+    ]
+
+
 def test_maximum_eta_filter_uses_destination_and_matching_dish(catalog_client) -> None:
     client, restaurant_ids = catalog_client
 
@@ -267,6 +299,7 @@ def test_menu_returns_available_dishes_and_closed_restaurant_is_not_orderable(
     assert {dish["name"] for dish in open_menu.json()["dishes"]} == {
         "Veg Bowl",
         "Chicken Bowl",
+        "Spicy Paneer Curry",
     }
     assert all(dish["is_available"] and dish["orderable"] for dish in open_menu.json()["dishes"])
     assert all(

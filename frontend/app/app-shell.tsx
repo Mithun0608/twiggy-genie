@@ -1,19 +1,37 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, getToken, money, type Account, type Cart, type Dish, type GenieReply, type Order, type Preview, type Restaurant } from "./lib/api";
+import { api, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type Restaurant } from "./lib/api";
 
 type View = "chat" | "profile" | "orders" | "tracking";
-type ChatMessage = { role: "user" | "assistant"; content: string; time: string; trace?: GenieReply["trace"]; preview?: Preview | null; orderId?: string | null };
+type ChatMessage = { role: "user" | "assistant"; content: string; time: string; trace?: GenieReply["trace"]; preview?: Preview | null; orderId?: string | null; llm_provider?: string | null; llm_model?: string | null };
 type Conversation = { id: string; title: string; updated: string };
 
-const dishPhotos = [
-  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=85",
-  "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=85",
-  "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=900&q=85",
-];
+function isDiscoveryRequest(message: string): boolean {
+  const value = message.toLowerCase();
+  if (/\b(add|order|buy|checkout|place|confirm|track|cancel|remove|delete|increase|decrease|update)\b/.test(value)) return false;
+  return /\b(find|show|search|recommend|suggest|give me|looking for|something|any|available|under|below|less than|at most|up to|within|spicy|hot|mild|veg|vegetarian|jain|fish curry|chicken curry|biryani|fried rice|paneer|dosa|idli|momos|noodles|pizza|burger|kebab|tikka|samosa|chaat|paratha|naan|pasta|salad|dal|curry)\b/.test(value);
+}
+
+function newConversationId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function FoodImage({ name, src, className, alt }: { name: string; src?: string | null; className: string; alt: string }) {
+  if (!src) return <div className={`${className} image-unavailable`} role="img" aria-label={`${name}: image unavailable`} />;
+  return <Image className={className} src={src} alt={alt} width={900} height={600} unoptimized />;
+}
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -51,6 +69,9 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
   const [previewAddress, setPreviewAddress] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  const [locationStatus, setLocationStatus] = useState("");
+  const [locationAddress, setLocationAddress] = useState("");
+  const [locationCity, setLocationCity] = useState("");
   const [budgetApproved, setBudgetApproved] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -66,6 +87,9 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
   const [allergensText, setAllergensText] = useState("");
   const [diet, setDiet] = useState<Account["profile"]["diet"]>("veg");
   const [budget, setBudget] = useState("500");
+  const [llmConfig, setLlmConfig] = useState<LLMConfig | null>(null);
+  const [llmProviders, setLlmProviders] = useState<LLMProvider[]>([]);
+  const [llmTestStatus, setLlmTestStatus] = useState("");
 
   const loadCart = useCallback(async (auth: string) => {
     const next = await api<Cart>("/api/cart", auth);
@@ -73,11 +97,15 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     return next;
   }, []);
 
-  const loadCatalog = useCallback(async (auth: string, city: string | null, currentDiet: string) => {
+  const loadCatalog = useCallback(async (auth: string, city: string | null, currentDiet: string, destinationLatitude?: string, destinationLongitude?: string) => {
     if (!city) return;
     const dietary = currentDiet === "veg" || currentDiet === "jain" ? "vegetarian" : currentDiet === "eggetarian" ? "eggetarian" : undefined;
     const params = new URLSearchParams({ city, is_open: "true", limit: "8" });
     if (dietary) params.set("dietary_classification", dietary);
+    if (destinationLatitude && destinationLongitude) {
+      params.set("destination_latitude", destinationLatitude);
+      params.set("destination_longitude", destinationLongitude);
+    }
     try {
       const found = await api<Restaurant[]>(`/api/restaurants?${params.toString()}`, auth);
       setRestaurants(found);
@@ -99,7 +127,21 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
       return;
     }
     setToken(auth);
-    const activeId = window.localStorage.getItem("twiggy_conversation_id") || crypto.randomUUID();
+    void api<{ location: { latitude: number; longitude: number; address: string | null; city: string | null } | null }>("/api/location/current", auth)
+      .then(({ location }) => {
+        if (location) {
+          setLatitude(String(location.latitude));
+          setLongitude(String(location.longitude));
+          setLocationAddress(location.address || "");
+          setLocationCity(location.city || "");
+          setLocationStatus(location.address ? `Location detected successfully: ${location.address}` : "Location detected successfully.");
+        }
+      }).catch(() => {});
+    void Promise.all([
+      api<LLMConfig>("/api/llm/config", auth),
+      api<{ providers: LLMProvider[] }>("/api/llm/status", auth),
+    ]).then(([config, status]) => { setLlmConfig(config); setLlmProviders(status.providers); }).catch(() => {});
+    const activeId = window.localStorage.getItem("twiggy_conversation_id") || newConversationId();
     const storedConversations = JSON.parse(window.localStorage.getItem("twiggy_conversations") || "[]") as Conversation[];
     const storedMessages = JSON.parse(window.localStorage.getItem(`twiggy_messages_${activeId}`) || "[]") as ChatMessage[];
     setConversationId(activeId);
@@ -131,6 +173,12 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     }).finally(() => setLoading(false));
   }, [loadCart, loadCatalog, orderId, router, view]);
 
+  useEffect(() => {
+    if (token && account && latitude && longitude) {
+      void loadCatalog(token, locationCity || account.profile.city, account.profile.diet, latitude, longitude);
+    }
+  }, [account, latitude, loadCatalog, locationCity, longitude, token]);
+
   const navItems = [
     { href: "/", label: "Genie chat", icon: "chat" },
     { href: "/orders", label: "Your orders", icon: "bag" },
@@ -140,7 +188,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
   const cartCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   function beginConversation() {
-    const id = crypto.randomUUID();
+    const id = newConversationId();
     setConversationId(id);
     setMessages([]);
     setPreview(null);
@@ -167,8 +215,35 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     const withUser = [...messages, userMessage];
     persistMessages(withUser);
     try {
+      if (isDiscoveryRequest(text)) {
+        const discovery = await api<DishDiscoveryResponse>(
+          `/api/dishes/search?query=${encodeURIComponent(text)}`,
+          token,
+        );
+        const matchedRestaurants = Array.from(
+          new Map(discovery.results.map(({ restaurant }) => [restaurant.id, restaurant])).values(),
+        );
+        setRestaurants(matchedRestaurants);
+        setDishes(discovery.results.map(({ dish }) => dish));
+        setSelectedRestaurant(matchedRestaurants[0]?.id || "");
+        const responseText = discovery.needs_location
+          ? "I need your delivery location to filter by delivery time. Detect or save your location, then ask again."
+          : discovery.results.length
+          ? `I found ${discovery.results.length} available menu item${discovery.results.length === 1 ? "" : "s"} matching your request. The listed dish prices and restaurant details come from the linked menu records. Select a dish below to add it to your cart.`
+          : "I couldn't find an available menu item matching all of those filters in your city. Try another dish or relax one of the conditions.";
+        const assistantMessage: ChatMessage = {
+          role: "assistant",
+          content: responseText,
+          time: new Date().toISOString(),
+        };
+        persistMessages([...withUser, assistantMessage]);
+        return;
+      }
       const reply = await api<GenieReply>("/api/genie/chat", token, { method: "POST", body: JSON.stringify({ conversation_id: conversationId, message: text }) });
-      const assistantMessage: ChatMessage = { role: "assistant", content: reply.message, time: new Date().toISOString(), trace: reply.trace, preview: reply.preview, orderId: reply.order_id };
+      if (reply.llm_provider && llmConfig && reply.llm_provider !== llmConfig.provider) {
+        setNotice(`Primary provider unavailable; Genie used ${reply.llm_provider} (${reply.llm_model}).`);
+      }
+      const assistantMessage: ChatMessage = { role: "assistant", content: reply.message, time: new Date().toISOString(), trace: reply.trace, preview: reply.preview, orderId: reply.order_id, llm_provider: reply.llm_provider, llm_model: reply.llm_model };
       persistMessages([...withUser, assistantMessage]);
       setRevealing({ time: assistantMessage.time, content: "" });
       for (let index = 0; index < reply.message.length; index += 14) {
@@ -213,7 +288,10 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
       void item;
       void updated;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Couldn't add that dish.");
+      const message = caught instanceof Error ? caught.message : "Couldn't add that dish.";
+      setError(message.includes("A cart can contain dishes from only one restaurant")
+        ? "Your cart already has items from another restaurant. Remove those items before adding this dish."
+        : message);
     }
   }
 
@@ -249,7 +327,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
       return;
     }
     if (!latitude.trim() || !longitude.trim() || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) {
-      setError("Enter delivery latitude and longitude so Twiggy Genie can estimate the route.");
+      setError("Detect or set your delivery location so Twiggy Genie can estimate the route.");
       return;
     }
     setBusy(true);
@@ -303,17 +381,118 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     }
   }
 
+  async function saveLLMConfig() {
+    if (!token || !llmConfig) return;
+    setBusy(true);
+    setLlmTestStatus("");
+    try {
+      const saved = await api<LLMConfig>("/api/llm/config", token, {
+        method: "PUT", body: JSON.stringify({ mode: llmConfig.mode, provider: llmConfig.provider }),
+      });
+      setLlmConfig(saved);
+      setNotice("Genie provider settings saved.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Couldn't save provider settings.");
+    } finally { setBusy(false); }
+  }
+
+  async function testLLMProvider(provider: string) {
+    if (!token) return;
+    setLlmTestStatus(`Testing ${provider}â€¦`);
+    try {
+      const result = await api<{ model: string; duration_ms: number }>(`/api/llm/providers/${provider}/test`, token, { method: "POST" });
+      setLlmProviders((current) => current.map((item) => item.provider === provider ? { ...item, tool_calling: true, status: "connected" } : item));
+      setLlmTestStatus(`Connected: ${provider} Â· ${result.model} (${result.duration_ms} ms)`);
+    } catch (caught) {
+      setLlmProviders((current) => current.map((item) => item.provider === provider ? { ...item, tool_calling: false, status: "unavailable" } : item));
+      setLlmTestStatus(caught instanceof Error ? caught.message : `${provider} connection failed.`);
+    }
+  }
+
+  function useCurrentLocation() {
+    const auth = token;
+    if (!auth) {
+      setLocationStatus("Sign in to save a delivery location.");
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationStatus("Location is unavailable here. Open Twiggy Genie on localhost or through HTTPS.");
+      return;
+    }
+    setLocationStatus("Detecting locationâ€¦");
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords, timestamp }) => {
+        const detectedLatitude = Number(coords.latitude.toFixed(6));
+        const detectedLongitude = Number(coords.longitude.toFixed(6));
+        setLatitude(String(detectedLatitude));
+        setLongitude(String(detectedLongitude));
+        setLocationCity("");
+        try {
+          await api("/api/location/detect", auth, { method: "POST", body: JSON.stringify({ latitude: detectedLatitude, longitude: detectedLongitude, accuracy_m: coords.accuracy, captured_at: new Date(timestamp).toISOString() }) });
+          const result = await api<{ found: boolean; address: { label: string; city: string | null } | null }>("/api/location/reverse-geocode", auth, { method: "POST", body: JSON.stringify({ latitude: detectedLatitude, longitude: detectedLongitude }) });
+          setLocationAddress(result.address?.label || "");
+          setLocationCity(result.address?.city || "");
+          setLocationStatus(result.found && result.address
+            ? `Location detected successfully: ${result.address.label}`
+            : "Location detected successfully. Address lookup unavailable; distance estimates will still use your location.");
+          await loadCatalog(auth, result.address?.city || account?.profile.city || null, diet, String(detectedLatitude), String(detectedLongitude));
+        } catch (caught) {
+          setLocationStatus(caught instanceof Error ? caught.message : "Unable to save your delivery location.");
+        }
+      },
+      (error) => {
+        setLocationStatus(error.code === error.PERMISSION_DENIED
+          ? "Location permission denied. Allow access in browser settings, then retry."
+          : error.code === error.POSITION_UNAVAILABLE
+            ? "Unable to fetch location. Check device location services and retry."
+            : "Location request timed out. Please retry location detection.");
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  async function saveLocationAddress() {
+    if (!token) return;
+    try {
+      if (!latitude || !longitude || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) {
+        if (!locationAddress.trim()) {
+          setLocationStatus("Enter a delivery address or detect your location first.");
+          return;
+        }
+        setLocationStatus("Finding that delivery addressâ€¦");
+        const result = await api<{ found: boolean; location: { latitude: number; longitude: number; address: string | null; city: string | null } | null }>("/api/location/lookup", token, { method: "POST", body: JSON.stringify({ address: locationAddress.trim() }) });
+        if (!result.found || !result.location) {
+          setLocationStatus("Could not find that address. Add a city or postal code and try again.");
+          return;
+        }
+        setLatitude(String(result.location.latitude));
+        setLongitude(String(result.location.longitude));
+        setLocationAddress(result.location.address || locationAddress.trim());
+        setLocationCity(result.location.city || "");
+        setLocationStatus(`Delivery location saved: ${result.location.address || locationAddress.trim()}`);
+        return;
+      }
+      await api("/api/location/update", token, { method: "PUT", body: JSON.stringify({
+        latitude: Number(latitude), longitude: Number(longitude), address: locationAddress || null,
+      }) });
+      setLocationStatus("Delivery address saved.");
+    } catch (caught) {
+      setLocationStatus(caught instanceof Error ? caught.message : "Could not save the delivery address.");
+    }
+  }
+
   async function addAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true);
     try {
       const address = await api<Account["profile"]["addresses"][number]>("/api/users/me/addresses", token, { method: "POST", body: JSON.stringify({ label: form.get("label"), recipient_name: form.get("recipient_name"), line1: form.get("line1"), city: form.get("address_city"), state: form.get("state"), postal_code: form.get("postal_code") }) });
       setAccount((current) => current ? { ...current, profile: { ...current.profile, addresses: [...current.profile.addresses, address] } } : current);
       setPreviewAddress(address.id);
       setNotice("Delivery address saved.");
-      event.currentTarget.reset();
+      formElement.reset();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't save the address.");
     } finally {
@@ -333,8 +512,8 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
 
   const orderForTrack = useMemo(() => trackedOrder || orders.find((item) => item.id === orderId) || null, [trackedOrder, orders, orderId]);
 
-  if (loading) return <div className="app-loading"><span className="spinner" /> Preparing your table…</div>;
-  if (!token || !account) return <main className="welcome-screen"><Logo /><div className="welcome-card"><div className="welcome-illustration">🍜</div><span className="eyebrow">MEET YOUR FOOD COMPANION</span><h1>Good food finds<br />its way to you.</h1><p>Chat naturally, explore real menus, and stay in control at checkout.</p><div className="welcome-actions"><Link className="button button-primary" href="/signup">Create account <Icon name="arrow" size={18} /></Link><Link className="button button-quiet" href="/login">Sign in</Link></div><small>Menus and prices come from your connected Twiggy Genie backend.</small></div></main>;
+  if (loading) return <div className="app-loading"><span className="spinner" /> Preparing your tableâ€¦</div>;
+  if (!token || !account) return <main className="welcome-screen"><Logo /><div className="welcome-card"><div className="welcome-illustration">ðŸœ</div><span className="eyebrow">MEET YOUR FOOD COMPANION</span><h1>Good food finds<br />its way to you.</h1><p>Chat naturally, explore real menus, and stay in control at checkout.</p><div className="welcome-actions"><Link className="button button-primary" href="/signup">Create account <Icon name="arrow" size={18} /></Link><Link className="button button-quiet" href="/login">Sign in</Link></div><small>Menus and prices come from your connected Twiggy Genie backend.</small></div></main>;
 
   return (
     <div className="app-frame">
@@ -344,7 +523,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
         <p className="side-label">WORKSPACE</p>
         <nav className="side-nav">{navItems.map((item) => <Link key={item.href} href={item.href} className={pathname === item.href ? "active" : ""}><Icon name={item.icon} size={18} />{item.label}</Link>)}</nav>
         <div className="conversation-list"><p className="side-label">RECENT CHATS</p>{conversations.length ? conversations.slice(0, 5).map((item) => <button key={item.id} className={conversationId === item.id ? "conversation active" : "conversation"} onClick={() => { setConversationId(item.id); setMessages(JSON.parse(window.localStorage.getItem(`twiggy_messages_${item.id}`) || "[]") as ChatMessage[]); window.localStorage.setItem("twiggy_conversation_id", item.id); setPreview(null); }}>{item.title}</button>) : <p className="side-empty">Your conversations will show up here.</p>}</div>
-        <div className="sidebar-bottom"><div className="side-help"><span className="help-icon"><Icon name="leaf" size={18} /></span><div><strong>Thoughtful by design</strong><small>Your food preferences guide every suggestion.</small></div></div><Link href="/profile" className="side-profile"><span className="avatar">{(account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</span><span className="side-profile-copy"><strong>{account.profile.full_name || account.email.split("@")[0]}</strong><small>{account.profile.city || "Your account"}</small></span><span className="more-dots">···</span></Link></div>
+        <div className="sidebar-bottom"><div className="side-help"><span className="help-icon"><Icon name="leaf" size={18} /></span><div><strong>Thoughtful by design</strong><small>Your food preferences guide every suggestion.</small></div></div><Link href="/profile" className="side-profile"><span className="avatar">{(account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</span><span className="side-profile-copy"><strong>{account.profile.full_name || account.email.split("@")[0]}</strong><small>{account.profile.city || "Your account"}</small></span><span className="more-dots">Â·Â·Â·</span></Link></div>
       </aside>
 
       <main className="main-area">
@@ -354,23 +533,23 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
         {view === "chat" && <div className="chat-layout">
           <section className="chat-column">
             {messages.length === 0 ? <div className="chat-empty">
-              <div className="genie-orb"><span>✳</span><i>✦</i></div>
+              <div className="genie-orb"><span>âœ³</span><i>âœ¦</i></div>
               <span className="eyebrow">YOUR NEXT MEAL STARTS HERE</span>
               <h2>Tell me what sounds<br />good today.</h2>
-              <p>Share a craving, your budget, or ingredients to avoid. I’ll look at real menus around {account.profile.city || "you"}.</p>
-              <div className="prompt-grid">{["Something spicy under ₹300", "Comfort food, vegetarian", "A quick lunch with no peanuts"].map((prompt) => <button key={prompt} className="prompt-card" onClick={() => setDraft(prompt)}><span>✧</span>{prompt}<Icon name="arrow" size={16} /></button>)}</div>
-            </div> : <div className="message-feed">{messages.map((message, index) => { const content = revealing?.time === message.time ? revealing.content : message.content; return <article key={`${message.time}-${index}`} className={`message-row ${message.role}`}><div className="message-avatar">{message.role === "assistant" ? <span className="mini-genie">✳</span> : (account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{message.role === "assistant" ? "Genie" : "You"}</strong><span>{new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div><div className="message-text">{content.split("\n").map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}{revealing?.time === message.time && <span className="stream-caret" aria-label="Genie is responding" />}</div>{message.trace && message.trace.length > 0 && <details className="trace-panel"><summary><span className="trace-pulse" /> {message.trace.length} backend tool calls <span>View trace</span></summary><div className="trace-list">{message.trace.map((trace, traceIndex) => <div key={`${trace.tool}-${traceIndex}`}><span className="trace-index">0{traceIndex + 1}</span><div><strong>{trace.tool}</strong><small>{trace.result}</small></div><span className="trace-done">✓</span></div>)}</div></details>}{message.orderId && <Link className="inline-order-link" href={`/tracking/${message.orderId}`}>Track order <Icon name="arrow" size={15} /></Link>}</div></article>; })}{busy && !revealing && <div className="thinking-row"><span className="mini-genie">✳</span><div><strong>Genie is thinking</strong><span className="thinking-dots"><i /><i /><i /></span></div></div>}<div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
+              <p>Share a craving, your budget, or ingredients to avoid. Iâ€™ll look at real menus around {account.profile.city || "you"}.</p>
+              <div className="prompt-grid">{["Something spicy under â‚¹300", "Comfort food, vegetarian", "A quick lunch with no peanuts"].map((prompt) => <button key={prompt} className="prompt-card" onClick={() => setDraft(prompt)}><span>âœ§</span>{prompt}<Icon name="arrow" size={16} /></button>)}</div>
+            </div> : <div className="message-feed">{messages.map((message, index) => { const content = revealing?.time === message.time ? revealing.content : message.content; return <article key={`${message.time}-${index}`} className={`message-row ${message.role}`}><div className="message-avatar">{message.role === "assistant" ? <span className="mini-genie">âœ³</span> : (account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{message.role === "assistant" ? "Genie" : "You"}</strong>{message.role === "assistant" && message.llm_provider && <small className="message-model">{message.llm_provider} Â· {message.llm_model}</small>}<span>{new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div><div className="message-text">{content.split("\n").map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}{revealing?.time === message.time && <span className="stream-caret" aria-label="Genie is responding" />}</div>{message.trace && message.trace.length > 0 && <details className="trace-panel"><summary><span className="trace-pulse" /> {message.trace.length} backend tool calls <span>View trace</span></summary><div className="trace-list">{message.trace.map((trace, traceIndex) => <div key={`${trace.tool}-${traceIndex}`}><span className="trace-index">0{traceIndex + 1}</span><div><strong>{trace.tool}</strong><small>{trace.result}</small></div><span className="trace-done">âœ“</span></div>)}</div></details>}{message.orderId && <Link className="inline-order-link" href={`/tracking/${message.orderId}`}>Track order <Icon name="arrow" size={15} /></Link>}</div></article>; })}{busy && !revealing && <div className="thinking-row"><span className="mini-genie">âœ³</span><div><strong>Genie is thinking</strong><span className="thinking-dots"><i /><i /><i /></span></div></div>}<div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
             {messages.length > 0 && <div className="chat-catalog"><div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
-            <form className="composer" onSubmit={(event) => void sendChat(event)}><div className="composer-top"><span><Icon name="spark" size={15} /> Genie can help with cravings, changes, and tracking</span><span>↵ Send</span></div><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Tell Genie what you’re in the mood for…" rows={2} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendChat(); } }} /><div className="composer-bottom"><span>Diet-aware · Real menu prices · Approval required</span><button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send message"><Icon name="send" size={18} /></button></div></form>
+            <form className="composer" onSubmit={(event) => void sendChat(event)}><div className="composer-top"><span><Icon name="spark" size={15} /> Genie can help with cravings, changes, and tracking</span><span>â†µ Send</span></div><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Tell Genie what youâ€™re in the mood forâ€¦" rows={2} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendChat(); } }} /><div className="composer-bottom"><span>Diet-aware Â· Real menu prices Â· Approval required</span><button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send message"><Icon name="send" size={18} /></button></div></form>
           </section>
-          <aside className={mobileCart ? "cart-column show-mobile" : "cart-column"}><DestinationFields latitude={latitude} longitude={longitude} setLatitude={setLatitude} setLongitude={setLongitude} /><CartPanel cart={cart} addresses={account.profile.addresses} preview={preview} previewAddress={previewAddress} setPreviewAddress={setPreviewAddress} busy={busy} budgetApproved={budgetApproved} setBudgetApproved={setBudgetApproved} onQuantity={changeQuantity} onPreview={createPreview} onApprove={approvePreview} onDismissPreview={() => setPreview(null)} onClose={() => setMobileCart(false)} /></aside>
+          <aside className={mobileCart ? "cart-column show-mobile" : "cart-column"}><DestinationFields latitude={latitude} longitude={longitude} setLatitude={setLatitude} setLongitude={setLongitude} locationStatus={locationStatus} locationAddress={locationAddress} setLocationAddress={setLocationAddress} onUseLocation={useCurrentLocation} onSaveAddress={saveLocationAddress} /><CartPanel cart={cart} addresses={account.profile.addresses} preview={preview} previewAddress={previewAddress} setPreviewAddress={setPreviewAddress} busy={busy} budgetApproved={budgetApproved} setBudgetApproved={setBudgetApproved} onQuantity={changeQuantity} onPreview={createPreview} onApprove={approvePreview} onDismissPreview={() => setPreview(null)} onClose={() => setMobileCart(false)} /></aside>
         </div>}
 
-        {view === "profile" && <div className="content-page"><section className="page-intro"><span className="eyebrow">MAKE IT PERSONAL</span><h2>Your preferences,<br />your kind of good.</h2><p>Genie uses these settings to narrow real menus and keep suggestions aligned with what matters to you.</p></section><div className="settings-grid"><form className="settings-card" onSubmit={(event) => void saveProfile(event)}><div className="settings-card-heading"><span className="settings-icon mint"><Icon name="leaf" /></span><div><h3>Food preferences</h3><p>Used for restaurant search and safety checks.</p></div></div><label>Dietary preference<select value={diet} onChange={(event) => setDiet(event.target.value as Account["profile"]["diet"])}><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non vegetarian</option></select></label><label>Allergens and ingredients to avoid<input value={allergensText} onChange={(event) => setAllergensText(event.target.value)} placeholder="Peanuts, shellfish…" /><small>Separate entries with commas. Unknown dish allergen data is treated carefully.</small></label><label>Usual food budget<div className="input-with-prefix"><span>₹</span><input type="number" min="0" value={budget} onChange={(event) => setBudget(event.target.value)} /></div></label><button className="button button-primary" disabled={busy}>Save preferences <Icon name="arrow" size={17} /></button></form><div className="settings-card address-card"><div className="settings-card-heading"><span className="settings-icon peach"><Icon name="pin" /></span><div><h3>Delivery addresses</h3><p>Saved addresses available to Genie.</p></div></div>{account.profile.addresses.length ? account.profile.addresses.map((address) => <div className="address-line" key={address.id}><span className="address-pin">⌂</span><div><strong>{address.label}</strong><small>{address.line1}{address.line2 ? `, ${address.line2}` : ""}, {address.city}</small></div><span className="address-check">✓</span></div>) : <div className="empty-note">No addresses saved yet. Add one so Genie can prepare a checkout preview.</div>}<form className="address-form" onSubmit={(event) => void addAddress(event)}><strong>Add an address</strong><div className="address-form-grid"><label>Label<input name="label" required placeholder="Home" /></label><label>Recipient<input name="recipient_name" required placeholder="Your name" /></label><label className="wide">Street address<input name="line1" required placeholder="Apartment and street" /></label><label>City<input name="address_city" required defaultValue={account.profile.city || ""} /></label><label>State<input name="state" required placeholder="Karnataka" /></label><label>Postal code<input name="postal_code" required placeholder="560001" /></label></div><button className="button button-outline" disabled={busy}>Save address</button></form></div></div></div>}
+        {view === "profile" && <div className="content-page"><section className="page-intro"><span className="eyebrow">MAKE IT PERSONAL</span><h2>Your preferences,<br />your kind of good.</h2><p>Genie uses these settings to narrow real menus and keep suggestions aligned with what matters to you.</p></section><div className="settings-grid"><form className="settings-card" onSubmit={(event) => void saveProfile(event)}><div className="settings-card-heading"><span className="settings-icon mint"><Icon name="leaf" /></span><div><h3>Food preferences</h3><p>Used for restaurant search and safety checks.</p></div></div><label>Dietary preference<select value={diet} onChange={(event) => setDiet(event.target.value as Account["profile"]["diet"])}><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non vegetarian</option></select></label><label>Allergens and ingredients to avoid<input value={allergensText} onChange={(event) => setAllergensText(event.target.value)} placeholder="Peanuts, shellfishâ€¦" /><small>Separate entries with commas. Unknown dish allergen data is treated carefully.</small></label><label>Usual food budget<div className="input-with-prefix"><span>â‚¹</span><input type="number" min="0" value={budget} onChange={(event) => setBudget(event.target.value)} /></div></label><button className="button button-primary" disabled={busy}>Save preferences <Icon name="arrow" size={17} /></button></form><div className="settings-card address-card"><div className="settings-card-heading"><span className="settings-icon peach"><Icon name="pin" /></span><div><h3>Delivery addresses</h3><p>Saved addresses available to Genie.</p></div></div>{account.profile.addresses.length ? account.profile.addresses.map((address) => <div className="address-line" key={address.id}><span className="address-pin">âŒ‚</span><div><strong>{address.label}</strong><small>{address.line1}{address.line2 ? `, ${address.line2}` : ""}, {address.city}</small></div><span className="address-check">âœ“</span></div>) : <div className="empty-note">No addresses saved yet. Add one so Genie can prepare a checkout preview.</div>}<form className="address-form" onSubmit={(event) => void addAddress(event)}><strong>Add an address</strong><div className="address-form-grid"><label>Label<input name="label" required placeholder="Home" /></label><label>Recipient<input name="recipient_name" required placeholder="Your name" /></label><label className="wide">Street address<input name="line1" required placeholder="Apartment and street" /></label><label>City<input name="address_city" required defaultValue={account.profile.city || ""} /></label><label>State<input name="state" required placeholder="Karnataka" /></label><label>Postal code<input name="postal_code" required placeholder="560001" /></label></div><button className="button button-outline" disabled={busy}>Save address</button></form></div><section className="settings-card llm-settings-card"><div className="settings-card-heading"><span className="settings-icon mint"><Icon name="spark" /></span><div><h3>Genie language model</h3><p>Choose a server-enabled provider. Credentials stay on the backend.</p></div></div>{llmConfig ? <><label>Selection mode<select value={llmConfig.mode} onChange={(event) => setLlmConfig({ ...llmConfig, mode: event.target.value as LLMConfig["mode"] })}><option value="auto">Automatic with fallback</option><option value="manual">Manual provider</option></select></label><label>Provider<select value={llmConfig.provider} onChange={(event) => setLlmConfig({ ...llmConfig, provider: event.target.value })}>{llmProviders.map((item) => <option key={item.provider} value={item.provider} disabled={!item.tool_calling}>{item.provider} Â· {item.status === "connected" ? item.model : item.configured ? "test required" : "not configured"}</option>)}</select></label><p className="llm-current">Current configured model: <strong>{llmConfig.provider} Â· {llmConfig.model || "not configured"}</strong></p><div className="llm-status-list">{llmProviders.map((item) => <div key={item.provider}><span>{item.provider} Â· {item.model || "no model set"}</span><small>{item.status === "not_configured" ? "Not configured" : item.status === "connected" ? "Connected" : item.status === "unavailable" ? "Connection failed" : "Not tested"}</small><button type="button" className="button button-quiet" disabled={!item.configured} onClick={() => void testLLMProvider(item.provider)}>Test</button></div>)}</div><button className="button button-primary" disabled={busy || !llmProviders.find((item) => item.provider === llmConfig.provider)?.tool_calling} onClick={() => void saveLLMConfig()}>Save model settings <Icon name="arrow" size={17} /></button>{llmTestStatus && <p role="status" className="llm-test-status">{llmTestStatus}</p>}</> : <p>Loading provider settingsâ€¦</p>}</section></div></div>}
 
-        {view === "orders" && <div className="content-page"><section className="page-intro order-intro"><span className="eyebrow">YOUR TABLE, LATELY</span><h2>Order history</h2><p>Every order placed from your account, with live status and totals.</p></section>{orders.length ? <div className="orders-list">{orders.map((order) => <OrderCard key={order.id} order={order} />)}</div> : <div className="empty-orders"><span>◌</span><h3>No orders yet</h3><p>When you place an order with Genie, it will be here.</p><Link className="button button-primary" href="/">Start a conversation <Icon name="arrow" size={17} /></Link></div>}</div>}
+        {view === "orders" && <div className="content-page"><section className="page-intro order-intro"><span className="eyebrow">YOUR TABLE, LATELY</span><h2>Order history</h2><p>Every order placed from your account, with live status and totals.</p></section>{orders.length ? <div className="orders-list">{orders.map((order) => <OrderCard key={order.id} order={order} />)}</div> : <div className="empty-orders"><span>â—Œ</span><h3>No orders yet</h3><p>When you place an order with Genie, it will be here.</p><Link className="button button-primary" href="/">Start a conversation <Icon name="arrow" size={17} /></Link></div>}</div>}
 
-        {view === "tracking" && <div className="content-page tracking-page">{orderForTrack ? <><section className="tracking-hero"><span className="tracking-orbit">✦</span><div><span className="eyebrow">ORDER #{orderForTrack.id.slice(0, 8).toUpperCase()}</span><h2>{statusLabel(orderForTrack.status)}</h2><p>Your order is updated from the live Twiggy Genie order record.</p></div><span className={`status-pill ${orderForTrack.status}`}>{statusLabel(orderForTrack.status)}</span></section><div className="tracking-grid"><section className="tracking-card"><div className="section-heading"><div><span className="eyebrow">LIVE PROGRESS</span><h3>Order journey</h3></div><button className="refresh-button" onClick={() => void loadTracking(orderForTrack.id)}><Icon name="clock" size={16} /> Refresh status</button></div><TrackingSteps status={orderForTrack.status} /><div className="tracking-updated">Last updated {new Date(orderForTrack.created_at).toLocaleString()}</div></section><section className="tracking-card"><span className="eyebrow">ORDER SUMMARY</span><h3>What’s on the way</h3><div className="order-items">{orderForTrack.items.map((item, index) => <div className="order-item" key={`${item.dish_name}-${index}`}><span className="food-thumb tiny" style={{ backgroundImage: `url(${dishPhotos[index % dishPhotos.length]})` }} /><div><strong>{item.dish_name}</strong><small>Qty {item.quantity}</small></div><b>{money(item.line_total)}</b></div>)}</div><div className="summary-total"><span>Total paid</span><strong>{money(orderForTrack.total)}</strong></div></section></div></> : <div className="empty-orders"><span>◎</span><h3>Tracking details unavailable</h3><p>{error || "This order may not belong to your account, or it may no longer exist."}</p><Link href="/orders" className="button button-outline">Back to orders</Link></div>}</div>}
+        {view === "tracking" && <div className="content-page tracking-page">{orderForTrack ? <><section className="tracking-hero"><span className="tracking-orbit">âœ¦</span><div><span className="eyebrow">ORDER #{orderForTrack.id.slice(0, 8).toUpperCase()}</span><h2>{statusLabel(orderForTrack.status)}</h2><p>Your order is updated from the live Twiggy Genie order record.</p></div><span className={`status-pill ${orderForTrack.status}`}>{statusLabel(orderForTrack.status)}</span></section><div className="tracking-grid"><section className="tracking-card"><div className="section-heading"><div><span className="eyebrow">LIVE PROGRESS</span><h3>Order journey</h3></div><button className="refresh-button" onClick={() => void loadTracking(orderForTrack.id)}><Icon name="clock" size={16} /> Refresh status</button></div><TrackingSteps status={orderForTrack.status} /><div className="tracking-updated">Last updated {new Date(orderForTrack.created_at).toLocaleString()}</div></section><section className="tracking-card"><span className="eyebrow">ORDER SUMMARY</span><h3>Whatâ€™s on the way</h3><div className="order-items">{orderForTrack.items.map((item, index) => <div className="order-item" key={`${item.dish_name}-${index}`}><span className="food-thumb tiny" /><div><strong>{item.dish_name}</strong><small>Qty {item.quantity}</small></div><b>{money(item.line_total)}</b></div>)}</div><div className="summary-total"><span>Total paid</span><strong>{money(orderForTrack.total)}</strong></div></section></div></> : <div className="empty-orders"><span>â—Ž</span><h3>Tracking details unavailable</h3><p>{error || "This order may not belong to your account, or it may no longer exist."}</p><Link href="/orders" className="button button-outline">Back to orders</Link></div>}</div>}
       </main>
     </div>
   );
@@ -379,25 +558,58 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
 function RestaurantCards({ restaurants, dishes, onAdd, onSelect, selectedRestaurant }: { restaurants: Restaurant[]; dishes: Dish[]; onAdd: (dish: Dish) => void; onSelect: (restaurant: Restaurant) => void; selectedRestaurant: string }) {
   const restaurant = restaurants.find((item) => item.id === selectedRestaurant) || restaurants[0];
   if (!restaurants.length) return <div className="catalog-empty">No open restaurants matched this profile yet. Try another city or update your preferences.</div>;
-  return <div className="discovery-block"><div className="restaurant-strip">{restaurants.map((item, index) => <button type="button" className={item.id === restaurant?.id ? "restaurant-card selected" : "restaurant-card"} key={item.id} onClick={() => onSelect(item)}><div className="restaurant-image" style={{ backgroundImage: `url(${dishPhotos[index % dishPhotos.length]})` }}><span>{Number(item.rating).toFixed(1)} ★</span></div><div className="restaurant-card-copy"><strong>{item.name}</strong><small>{item.cuisine} · {item.delivery_min_minutes}–{item.delivery_max_minutes} min</small></div></button>)}</div>{restaurant && <div className="dish-strip">{dishes.filter((dish) => dish.restaurant_id === restaurant.id).map((dish, index) => <article className="dish-card" id={`dish-${dish.id}`} key={dish.id}><div className="dish-image" style={{ backgroundImage: `url(${dishPhotos[index % dishPhotos.length]})` }}><span className={dish.spice_level === "hot" ? "heat-pill hot" : "heat-pill"}>{dish.spice_level === "hot" ? "🌶 Hot" : dish.spice_level}</span></div><div className="dish-copy"><div><strong>{dish.name}</strong><small>{dish.dietary_classification === "vegetarian" ? "🥬 " : ""}{dish.description.slice(0, 70)}</small></div><div className="dish-card-bottom"><b>{money(dish.price)}</b><button onClick={() => onAdd(dish)} aria-label={`Add ${dish.name}`}><Icon name="plus" size={16} /></button></div></div></article>)}</div>}</div>;
+  const restaurantIds = new Set(dishes.map((dish) => dish.restaurant_id));
+  const showAllMatches = restaurantIds.size > 1;
+  const visibleDishes = showAllMatches ? dishes : dishes.filter((dish) => dish.restaurant_id === restaurant?.id);
+  const restaurantById = new Map(restaurants.map((item) => [item.id, item]));
+  return (
+    <div className="discovery-block">
+      <div className="restaurant-strip">
+        {restaurants.map((item) => (
+          <button type="button" className={item.id === restaurant?.id ? "restaurant-card selected" : "restaurant-card"} key={item.id} onClick={() => onSelect(item)}>
+            <div className="restaurant-image"><FoodImage name={item.cuisine} src={item.image_url} className="card-photo" alt={`${item.cuisine} from ${item.name}`} /><span>{Number(item.rating).toFixed(1)} ★</span></div>
+            <div className="restaurant-card-copy"><strong>{item.name}</strong><small>{item.cuisine} · {item.delivery_min_minutes}–{item.delivery_max_minutes} min</small></div>
+          </button>
+        ))}
+      </div>
+      {!!visibleDishes.length && (
+        <div className="dish-strip">
+          {visibleDishes.map((dish) => (
+            <article className="dish-card" id={`dish-${dish.id}`} key={dish.id}>
+              <div className="dish-image">
+                <FoodImage name={dish.name} src={dish.image_url} className="card-photo" alt={dish.image_category === "category-placeholder" ? `Sample category image for ${dish.name}` : dish.name} />
+                {dish.image_category === "category-placeholder" && <span className="image-provenance">Sample image</span>}
+                <span className={dish.spice_level === "hot" ? "heat-pill hot" : "heat-pill"}>{dish.spice_level === "hot" ? "🌶 Hot" : dish.spice_level}</span>
+              </div>
+              <div className="dish-copy">
+                {showAllMatches && <small className="dish-restaurant-match">{restaurantById.get(dish.restaurant_id)?.name}</small>}
+                <div><strong>{dish.name}</strong><small>{dish.dietary_classification === "vegetarian" ? "🥬 " : ""}{dish.description.slice(0, 70)}</small></div>
+                <div className="dish-card-bottom"><b>{money(dish.price)}</b><button onClick={() => onAdd(dish)} aria-label={`Add ${dish.name}`}><Icon name="plus" size={16} /></button></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
-
-function DestinationFields({ latitude, longitude, setLatitude, setLongitude }: { latitude: string; longitude: string; setLatitude: (value: string) => void; setLongitude: (value: string) => void }) {
-  return <div className="destination-box"><span className="eyebrow">DELIVERY LOCATION</span><div><label>Latitude<input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="Required for ETA" /></label><label>Longitude<input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="Required for ETA" /></label></div><small>Coordinates are used to calculate the real delivery estimate.</small></div>;
+function DestinationFields({ latitude, longitude, setLatitude, setLongitude, locationStatus, locationAddress, setLocationAddress, onUseLocation, onSaveAddress }: { latitude: string; longitude: string; setLatitude: (value: string) => void; setLongitude: (value: string) => void; locationStatus: string; locationAddress: string; setLocationAddress: (value: string) => void; onUseLocation: () => void; onSaveAddress: () => void }) {
+  const retry = /denied|unable|timed out|retry/i.test(locationStatus);
+  return <div className="destination-box"><span className="eyebrow">DELIVERY LOCATION</span><button type="button" className="button button-outline location-button" onClick={onUseLocation}>{retry ? "Retry location detection" : "Detect my location"}</button><label>Delivery address<input value={locationAddress} onChange={(event) => setLocationAddress(event.target.value)} placeholder="Detected address or enter manually" /></label><button type="button" className="button button-quiet" onClick={onSaveAddress}>Save delivery location</button><div><label>Latitude<input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="Required for ETA" /></label><label>Longitude<input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="Required for ETA" /></label></div><small role="status">{locationStatus || "Your location is used for distance and delivery-time estimates."}</small></div>;
 }
 
 function CartPanel({ cart, addresses, preview, previewAddress, setPreviewAddress, busy, budgetApproved, setBudgetApproved, onQuantity, onPreview, onApprove, onDismissPreview, onClose }: { cart: Cart | null; addresses: Account["profile"]["addresses"]; preview: Preview | null; previewAddress: string; setPreviewAddress: (id: string) => void; busy: boolean; budgetApproved: boolean; setBudgetApproved: (value: boolean) => void; onQuantity: (id: string, quantity: number) => void; onPreview: () => void; onApprove: () => void; onDismissPreview: () => void; onClose: () => void }) {
-  return <div className="cart-panel"><div className="cart-heading"><div><span className="eyebrow">YOUR ORDER</span><h2>Cart <span>{cart?.items.length || 0}</span></h2></div><button className="cart-close" onClick={onClose} aria-label="Close cart"><Icon name="close" /></button><span className="secure-label">🔒 SECURE CHECKOUT</span></div>{cart?.items.length ? <><div className="cart-lines">{cart.items.map((item, index) => <div className="cart-line" key={item.id}><span className="food-thumb" style={{ backgroundImage: `url(${dishPhotos[index % dishPhotos.length]})` }} /><div className="cart-line-main"><strong>{item.dish.name}</strong><small>{item.dish.cuisine}</small><div className="quantity-control"><button onClick={() => onQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.dish.name}`}>−</button><span>{item.quantity}</span><button onClick={() => onQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.dish.name}`}>+</button></div></div><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-address-select"><label htmlFor="cart-address">Deliver to</label><select id="cart-address" value={previewAddress} onChange={(event) => setPreviewAddress(event.target.value)}><option value="">Choose saved address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.city}</option>)}</select></div><div className="cart-breakdown"><div><span>Subtotal</span><span>{money(cart.subtotal)}</span></div><div><span>Delivery fee</span><span>{money(cart.delivery_fee)}</span></div><div className="cart-total"><strong>Total</strong><strong>{money(cart.total)}</strong></div></div>{preview ? <div className="preview-card"><button className="preview-close" onClick={onDismissPreview} aria-label="Dismiss preview"><Icon name="close" size={16} /></button><span className="eyebrow">ORDER PREVIEW · REAL BACKEND</span><h3>Review before placing</h3><p>Delivering to {preview.delivery_address.label} · ETA {preview.items[0]?.estimated_delivery.total_eta_minutes ?? "—"} min</p><div className="preview-lines">{preview.items.map((item) => <div key={item.cart_item_id}><span>{item.dish_name} × {item.quantity}</span><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-total preview-total"><strong>Total</strong><strong>{money(preview.total)}</strong></div>{preview.requires_budget_approval && <label className="approval-check"><input type="checkbox" checked={budgetApproved} onChange={(event) => setBudgetApproved(event.target.checked)} />I explicitly approve a total above ₹{Number(preview.budget_approval_threshold).toLocaleString("en-IN")}.</label>}<button className="button button-primary full-button" disabled={busy || (preview.requires_budget_approval && !budgetApproved)} onClick={onApprove}>{busy ? "Placing order…" : "Yes, place this order"}<Icon name="arrow" size={17} /></button><small className="approval-note">This action places the exact preview shown above.</small></div> : <button className="button button-primary full-button preview-button" onClick={onPreview} disabled={busy}>{busy ? "Preparing preview…" : "Preview order"}<Icon name="arrow" size={17} /></button>}<p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p></> : <div className="empty-cart"><div className="empty-bag"><Icon name="bag" size={26} /></div><h3>Your cart is waiting</h3><p>Choose something from the real menu and it’ll appear here.</p><div className="empty-cart-note"><Icon name="spark" size={16} /> Your total updates as you add dishes.</div></div>}{cart?.items.length && !preview ? <p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p> : null}</div>;
+  return <div className="cart-panel"><div className="cart-heading"><div><span className="eyebrow">YOUR ORDER</span><h2>Cart <span>{cart?.items.length || 0}</span></h2></div><button className="cart-close" onClick={onClose} aria-label="Close cart"><Icon name="close" /></button><span className="secure-label">ðŸ”’ SECURE CHECKOUT</span></div>{cart?.items.length ? <><div className="cart-lines">{cart.items.map((item) => <div className="cart-line" key={item.id}><FoodImage name={item.dish.name} src={item.dish.image_url} className="food-thumb" alt="" /><div className="cart-line-main"><strong>{item.dish.name}</strong><small>{item.dish.cuisine}</small><div className="quantity-control"><button onClick={() => onQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.dish.name}`}>âˆ’</button><span>{item.quantity}</span><button onClick={() => onQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.dish.name}`}>+</button></div></div><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-address-select"><label htmlFor="cart-address">Deliver to</label><select id="cart-address" value={previewAddress} onChange={(event) => setPreviewAddress(event.target.value)}><option value="">Choose saved address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} Â· {address.city}</option>)}</select></div><div className="cart-breakdown"><div><span>Subtotal</span><span>{money(cart.subtotal)}</span></div><div><span>Delivery fee</span><span>{money(cart.delivery_fee)}</span></div><div className="cart-total"><strong>Total</strong><strong>{money(cart.total)}</strong></div></div>{preview ? <div className="preview-card"><button className="preview-close" onClick={onDismissPreview} aria-label="Dismiss preview"><Icon name="close" size={16} /></button><span className="eyebrow">ORDER PREVIEW Â· REAL BACKEND</span><h3>Review before placing</h3><p>Delivering to {preview.delivery_address.label} Â· ETA {preview.items[0]?.estimated_delivery.total_eta_minutes ?? "â€”"} min</p><div className="preview-lines">{preview.items.map((item) => <div key={item.cart_item_id}><span>{item.dish_name} Ã— {item.quantity}</span><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-total preview-total"><strong>Total</strong><strong>{money(preview.total)}</strong></div>{preview.requires_budget_approval && <label className="approval-check"><input type="checkbox" checked={budgetApproved} onChange={(event) => setBudgetApproved(event.target.checked)} />I explicitly approve a total above â‚¹{Number(preview.budget_approval_threshold).toLocaleString("en-IN")}.</label>}<button className="button button-primary full-button" disabled={busy || (preview.requires_budget_approval && !budgetApproved)} onClick={onApprove}>{busy ? "Placing orderâ€¦" : "Yes, place this order"}<Icon name="arrow" size={17} /></button><small className="approval-note">This action places the exact preview shown above.</small></div> : <button className="button button-primary full-button preview-button" onClick={onPreview} disabled={busy}>{busy ? "Preparing previewâ€¦" : "Preview order"}<Icon name="arrow" size={17} /></button>}<p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p></> : <div className="empty-cart"><div className="empty-bag"><Icon name="bag" size={26} /></div><h3>Your cart is waiting</h3><p>Choose something from the real menu and itâ€™ll appear here.</p><div className="empty-cart-note"><Icon name="spark" size={16} /> Your total updates as you add dishes.</div></div>}{cart?.items.length && !preview ? <p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p> : null}</div>;
 }
 
 function OrderCard({ order }: { order: Order }) {
-  return <article className="history-card"><div className="history-card-top"><div className="history-order-mark"><Icon name="bag" size={20} /></div><div className="history-meta"><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</small></div><span className={`status-pill ${order.status}`}>{statusLabel(order.status)}</span></div><div className="history-items">{order.items.map((item, index) => <span key={`${item.dish_name}-${index}`}>{item.quantity} × {item.dish_name}</span>)}</div><div className="history-card-bottom"><span>Total <strong>{money(order.total)}</strong></span><Link href={`/tracking/${order.id}`}>Track order <Icon name="arrow" size={15} /></Link></div></article>;
+  return <article className="history-card"><div className="history-card-top"><div className="history-order-mark"><Icon name="bag" size={20} /></div><div className="history-meta"><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</small></div><span className={`status-pill ${order.status}`}>{statusLabel(order.status)}</span></div><div className="history-items">{order.items.map((item, index) => <span key={`${item.dish_name}-${index}`}>{item.quantity} Ã— {item.dish_name}</span>)}</div><div className="history-card-bottom"><span>Total <strong>{money(order.total)}</strong></span><Link href={`/tracking/${order.id}`}>Track order <Icon name="arrow" size={15} /></Link></div></article>;
 }
 
 function TrackingSteps({ status }: { status: string }) {
   const steps = ["placed", "accepted", "preparing", "out_for_delivery", "delivered"];
   const current = steps.indexOf(status);
-  return <div className="tracking-steps">{steps.map((step, index) => <div key={step} className={`tracking-step ${index < current ? "done" : ""} ${index === current ? "current" : ""}`}><span className="step-dot">{index < current ? "✓" : index + 1}</span><div><strong>{statusLabel(step)}</strong><small>{index === current ? "Current status" : index < current ? "Completed" : "Up next"}</small></div>{index < steps.length - 1 && <i className="step-connector" />}</div>)}</div>;
+  return <div className="tracking-steps">{steps.map((step, index) => <div key={step} className={`tracking-step ${index < current ? "done" : ""} ${index === current ? "current" : ""}`}><span className="step-dot">{index < current ? "âœ“" : index + 1}</span><div><strong>{statusLabel(step)}</strong><small>{index === current ? "Current status" : index < current ? "Completed" : "Up next"}</small></div>{index < steps.length - 1 && <i className="step-connector" />}</div>)}</div>;
 }
 
 function statusLabel(value: string) {

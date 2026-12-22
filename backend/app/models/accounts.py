@@ -66,6 +66,16 @@ class UserProfile(Base):
         Numeric(10, 2), default=Decimal("0"), server_default="0"
     )
     saved_addresses: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    llm_provider: Mapped[str | None] = mapped_column(String(24))
+    llm_mode: Mapped[str | None] = mapped_column(String(12))
+    current_latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    current_longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    location_accuracy_m: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    location_detected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    location_address: Mapped[str | None] = mapped_column(String(500))
+    location_city: Mapped[str | None] = mapped_column(String(100))
+    location_state: Mapped[str | None] = mapped_column(String(100))
+    location_postal_code: Mapped[str | None] = mapped_column(String(24))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now()
     )

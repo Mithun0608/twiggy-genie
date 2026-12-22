@@ -33,6 +33,8 @@ class GenieState(TypedDict, total=False):
     restaurants: list[dict[str, Any]]
     request_budget: str | None
     last_restaurant_id: str | None
+    llm_provider: str
+    llm_model: str
 
 
 IntentParser = Callable[[str, dict[str, Any]], Any]
@@ -91,6 +93,36 @@ def _new_trace(state: GenieState) -> list[dict[str, Any]]:
     return list(state.get("trace", []))
 
 
+def _saved_diet_conflict(message: str, saved_diet: str | None) -> str | None:
+    """Return a clarification when an explicit food request conflicts with profile diet."""
+    diet = (saved_diet or "").casefold()
+    if diet not in {"veg", "vegetarian", "jain", "eggetarian"}:
+        return None
+    normalized = re.sub(r"[^a-z\s]", " ", message.casefold())
+    forbidden = {
+        "fish": ("fish", "seafood"),
+        "shellfish": ("prawn", "prawns", "shrimp", "crab", "lobster"),
+        "meat": ("chicken", "mutton", "lamb", "beef", "pork", "meat", "bacon", "sausage"),
+    }
+    if diet in {"veg", "vegetarian", "jain"}:
+        forbidden["egg"] = ("egg", "eggs", "omelette", "omelet")
+    for label, terms in forbidden.items():
+        for term in terms:
+            match = re.search(rf"\b{re.escape(term)}\b", normalized)
+            if not match:
+                continue
+            nearby = normalized[max(0, match.start() - 18):match.end() + 4].split()
+            if any(word in nearby for word in ("no", "not", "without", "avoid", "free")):
+                continue
+            if label == "egg" and diet == "eggetarian":
+                continue
+            return (
+                f"Your saved {diet} preference excludes {label}. Should I keep that "
+                f"preference and find a suitable alternative, or search for {label} anyway?"
+            )
+    return None
+
+
 def _append_trace(
     trace: list[dict[str, Any]],
     name: str,
@@ -107,20 +139,7 @@ def _append_trace(
 
 
 async def _default_intent_parser(message: str, context: dict[str, Any]) -> GenieIntent:
-    from langchain_openai import ChatOpenAI
-
-    from backend.app.core.config import get_settings
-
-    settings = get_settings()
-    if not settings.openai_api_key:
-        raise GenieToolError(
-            "Genie needs OPENAI_API_KEY configured before it can understand requests."
-        )
-    model = ChatOpenAI(
-        model=settings.genie_model,
-        temperature=0,
-        api_key=settings.openai_api_key,
-    ).with_structured_output(GenieIntent)
+    from backend.app.llm.provider_manager import ProviderManager
     system = (
         "You are the intent parser for a food ordering workflow. Extract only "
         "the user's intent and constraints. The supplied profile and current "
@@ -131,9 +150,15 @@ async def _default_intent_parser(message: str, context: dict[str, Any]) -> Genie
         "prior request is waiting on a missing address or coordinate, merge "
         "the new answer into it and preserve its other constraints. For a "
         "new request use action=order; for a cart edit use action=modify; "
-        "for a request to try another restaurant use action=another."
+        "for a request to try another restaurant use action=another. "
+        "Extract the requested dish into food_query; distinguish egg dishes as "
+        "eggetarian from egg-free vegetarian dishes; capture explicit budget, "
+        "minimum rating, maximum delivery time, spice, allergens, quantity, "
+        "cuisine, and preferred restaurant name. Do not infer vegetarian unless "
+        "the user or saved profile says so."
     )
-    return await model.ainvoke(
+    result, provider, model_name = await ProviderManager().parse_intent(
+        GenieIntent,
         [
             ("system", system),
             (
@@ -141,8 +166,13 @@ async def _default_intent_parser(message: str, context: dict[str, Any]) -> Genie
                 f"Current authenticated profile and cart context: {context!r}\n"
                 f"User's latest message: {message}",
             ),
-        ]
+        ],
+        mode=context.get("llm_mode"),
+        provider=context.get("llm_provider"),
     )
+    context["used_llm_provider"] = provider
+    context["used_llm_model"] = model_name
+    return result
 
 
 def _gateway(config: dict[str, Any], factory: GatewayFactory | None) -> Any:
@@ -185,10 +215,20 @@ def build_genie_graph(
 
     async def understand(state: GenieState, config: RunnableConfig) -> dict[str, Any]:
         profile = state.get("profile", {})
+        conflict = _saved_diet_conflict(state.get("message", ""), profile.get("diet"))
+        if conflict:
+            return {
+                "response": conflict,
+                "intent": {"action": "clarify"},
+                "trace": [],
+                "selected_dish": None,
+                "selected_restaurant": None,
+                "restaurants": None,
+            }
         context = {
             "diet": profile.get("diet"),
             "allergens": profile.get("allergens", []),
-            "city": profile.get("city"),
+            "city": profile.get("location_city") or profile.get("city"),
             "default_food_budget": profile.get("default_food_budget"),
             "addresses": [
                 {"id": a.get("id"), "label": a.get("label"), "city": a.get("city")}
@@ -210,6 +250,8 @@ def build_genie_graph(
             elif state.get("awaiting_approval") and _explicit_rejection(state.get("message", "")):
                 intent = intent.model_copy(update={"action": "reject"})
             previous_intent = state.get("intent", {})
+            saved_latitude = profile.get("location_latitude")
+            saved_longitude = profile.get("location_longitude")
             supplied_coordinates = _coordinates_from_message(state.get("message", ""))
             if supplied_coordinates:
                 intent = intent.model_copy(
@@ -218,7 +260,17 @@ def build_genie_graph(
                         "destination_longitude": supplied_coordinates[1],
                     }
                 )
-            elif not previous_intent.get("destination_latitude"):
+            elif previous_intent.get("destination_latitude"):
+                intent = intent.model_copy(update={
+                    "destination_latitude": previous_intent["destination_latitude"],
+                    "destination_longitude": previous_intent.get("destination_longitude"),
+                })
+            elif saved_latitude is not None and saved_longitude is not None:
+                intent = intent.model_copy(update={
+                    "destination_latitude": saved_latitude,
+                    "destination_longitude": saved_longitude,
+                })
+            else:
                 intent = intent.model_copy(
                     update={"destination_latitude": None, "destination_longitude": None}
                 )
@@ -234,7 +286,9 @@ def build_genie_graph(
                 for key in (
                     "city",
                     "cuisine",
+                    "restaurant_name",
                     "budget",
+                    "minimum_rating",
                     "maximum_delivery_eta_minutes",
                     "dietary_classification",
                     "allergens_to_avoid",
@@ -256,7 +310,32 @@ def build_genie_graph(
                     )
         except GenieToolError as error:
             return {"response": str(error), "intent": {"action": "clarify"}, "trace": [], "selected_dish": None, "selected_restaurant": None, "restaurants": None}
-        except Exception:
+        except Exception as error:
+            from backend.app.llm.provider_manager import ProviderError
+            if isinstance(error, ProviderError):
+                return {"response": str(error), "intent": {"action": "clarify"}, "trace": [], "selected_dish": None, "selected_restaurant": None, "restaurants": None}
+            if getattr(error, "status_code", None) == 429:
+                error_text = str(error).casefold()
+                if "insufficient_quota" in error_text or "quota" in error_text or "billing" in error_text:
+                    response = (
+                        "Genie couldn't reach the OpenAI API because this API key's "
+                        "project has no available quota. Check API billing and usage "
+                        "limits, then try again."
+                    )
+                else:
+                    response = (
+                        "Genie's OpenAI API rate limit was reached. Wait a minute, "
+                        "then try again. If it keeps happening, check the API "
+                        "project's rate limits and usage."
+                    )
+                return {
+                    "response": response,
+                    "intent": {"action": "clarify"},
+                    "trace": [],
+                    "selected_dish": None,
+                    "selected_restaurant": None,
+                    "restaurants": None,
+                }
             return {
                 "response": "I couldn't understand that request. Tell me what you'd like to order, change, or track.",
                 "intent": {"action": "clarify"},
@@ -267,6 +346,8 @@ def build_genie_graph(
             }
         return {
             "intent": intent.model_dump(mode="json"),
+            "llm_provider": context.get("used_llm_provider"),
+            "llm_model": context.get("used_llm_model"),
             "trace": [],
             "response": intent.clarification if intent.action == "clarify" else None,
             "selected_dish": None,
@@ -323,13 +404,24 @@ def build_genie_graph(
             budget = profile.get("default_food_budget")
             if budget is not None and Decimal(str(budget)) <= 0:
                 budget = None
+        if intent.get("maximum_delivery_eta_minutes") and (
+            intent.get("destination_latitude") is None
+            or intent.get("destination_longitude") is None
+        ):
+            return {"response": "Please detect or set your delivery location first so I can filter restaurants by estimated delivery time."}
         args: dict[str, Any] = {
-            "city": intent.get("city") or profile.get("city"),
+            "city": intent.get("city") or profile.get("location_city") or profile.get("city"),
             "cuisine": intent.get("cuisine"),
+            "restaurant_name": intent.get("restaurant_name"),
+            "dish_query": intent.get("food_query"),
             "dietary_classification": diet,
             "maximum_dish_price": budget,
+            "minimum_rating": intent.get("minimum_rating"),
             "limit": 25,
         }
+        if intent.get("destination_latitude") is not None and intent.get("destination_longitude") is not None:
+            args["destination_latitude"] = intent["destination_latitude"]
+            args["destination_longitude"] = intent["destination_longitude"]
         if intent.get("maximum_delivery_eta_minutes"):
             args["maximum_delivery_eta_minutes"] = intent["maximum_delivery_eta_minutes"]
             args["destination_latitude"] = intent["destination_latitude"]
@@ -352,7 +444,25 @@ def build_genie_graph(
                 restaurants = alternatives
         usable = [restaurant for restaurant in restaurants if restaurant.get("can_accept_orders")]
         if not usable:
-            return {"response": "I couldn't find an open, orderable restaurant matching those constraints. Would you like to widen the budget, delivery time, or cuisine?", "trace": trace}
+            if not restaurants:
+                response = (
+                    "I couldn't find an available menu item matching that dish and "
+                    "the selected filters. Try a broader dish name, budget, or cuisine."
+                )
+            elif all(not restaurant.get("is_open") for restaurant in restaurants):
+                response = "I found matching menu items, but those restaurants are currently marked closed. Try again later or choose another dish."
+            elif all(not restaurant.get("delivery_available") for restaurant in restaurants):
+                response = "I found matching menu items, but those restaurants are not marked for delivery. Try a different restaurant or dish."
+            elif all(
+                restaurant.get("estimated_delivery")
+                and float(restaurant["estimated_delivery"].get("distance_km", 0))
+                > float(restaurant.get("delivery_radius_km", 0))
+                for restaurant in restaurants
+            ):
+                response = "I found matching menu items, but those restaurants are outside their delivery areas for your saved location. Try another delivery address."
+            else:
+                response = "I found matching menu items, but no restaurant can accept this order right now. Try a different dish, address, or delivery time."
+            return {"response": response, "trace": trace}
         return {"restaurants": usable[:10], "trace": trace}
 
     async def menu_selection(state: GenieState, config: RunnableConfig) -> dict[str, Any]:

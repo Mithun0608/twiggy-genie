@@ -363,8 +363,8 @@
       "action": "check_order_and_cancel",
       "filters_or_constraints": {
         "allowed_statuses": [
-          "pending",
-          "confirmed"
+          "placed",
+          "accepted"
         ]
       },
       "behavior": "Check the current order status before attempting cancellation."

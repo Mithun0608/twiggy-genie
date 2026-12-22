@@ -28,8 +28,10 @@ class GenieIntent(BaseModel):
     city: str | None = Field(default=None, max_length=100)
     cuisine: str | None = Field(default=None, max_length=100)
     food_query: str | None = Field(default=None, max_length=160)
+    restaurant_name: str | None = Field(default=None, max_length=160)
     quantity: int = Field(default=1, ge=1, le=99)
     budget: Decimal | None = Field(default=None, ge=0, le=1_000_000)
+    minimum_rating: Decimal | None = Field(default=None, ge=0, le=5)
     maximum_delivery_eta_minutes: int | None = Field(default=None, ge=1, le=1440)
     dietary_classification: Literal["vegetarian", "eggetarian", "non_vegetarian"] | None = None
     allergens_to_avoid: list[str] = Field(default_factory=list, max_length=50)
@@ -64,3 +66,5 @@ class GenieChatResponse(BaseModel):
     order_id: UUID | None = None
     preview: OrderPreviewRead | None = None
     trace: list[dict[str, object]] = Field(default_factory=list)
+    llm_provider: str | None = None
+    llm_model: str | None = None

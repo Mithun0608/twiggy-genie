@@ -234,6 +234,29 @@ def test_genie_asks_for_missing_coordinates_then_resumes_pending_order():
         )
         assert preview["awaiting_approval"] is True
         assert any(call[0] == "search_restaurants" for call in gateway.calls)
+        search_args = next(args for name, args in gateway.calls if name == "search_restaurants")
+        assert search_args["dish_query"] == "spicy vegetarian dinner"
+
+    asyncio.run(run())
+
+
+def test_genie_clarifies_when_requested_food_conflicts_with_saved_diet():
+    gateway = FakeCommerceGateway()
+    graph = build_genie_graph(
+        intent_parser=ConversationIntentParser(),
+        gateway_factory=lambda _: gateway,
+    )
+
+    async def run():
+        result = await graph.ainvoke(
+            {
+                "message": "Give me a good fish curry",
+                "profile": {"diet": "veg", "addresses": []},
+            },
+            {"configurable": {"thread_id": f"diet-conflict:{uuid4()}"}},
+        )
+        assert "saved veg preference excludes fish" in result["response"]
+        assert not gateway.calls
 
     asyncio.run(run())
 

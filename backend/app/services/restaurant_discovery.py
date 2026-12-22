@@ -1,9 +1,12 @@
-from decimal import Decimal
+﻿from decimal import Decimal
+import re
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models import Restaurant
+from backend.app.models import Dish, User
 from backend.app.repositories.catalog import (
     get_restaurant,
     list_dishes,
@@ -16,8 +19,164 @@ from backend.app.schemas.catalog import (
     RestaurantAvailabilityRead,
     RestaurantMenuRead,
     RestaurantRead,
+    DishDiscoveryItem,
+    DishDiscoveryRead,
 )
 from backend.app.services.delivery_estimation import estimate_delivery
+
+
+_FILTER_WORDS = {
+    "a", "an", "the", "me", "my", "some", "something", "good", "best", "nice",
+    "find", "give", "show", "search", "recommend", "suggest", "looking", "for",
+    "food", "dish", "dishes", "item", "items", "restaurant", "restaurants", "restro",
+    "which", "serves", "serve", "serving", "under", "below", "less", "than", "with",
+    "and", "near", "spicy", "hot", "mild", "not", "too", "healthy", "any", "that",
+    "has", "have", "available", "veg", "vegetarian", "nonveg", "non", "jain", "egg",
+    "rated", "rating", "above", "over", "at", "least", "within", "minutes", "minute",
+    "min", "budget", "of", "rs", "in", "bengaluru", "bangalore", "city",
+}
+
+
+def _discovery_filters(query: str) -> tuple[Decimal | None, str | None, list[str], Decimal | None, int | None]:
+    normalized = query.casefold()
+    price_text = re.sub(r"\b(?:within|under|below|less\s+than|at\s+most)\s*\d+\s*(?:min|minutes|mins)\b", " ", normalized)
+    price_match = re.search(
+        r"\b(?:under|below|less\s+than|at\s+most|up\s+to|upto|budget(?:\s+of)?)\s*(?:\u20b9|rs\.?\s*)?([\d,]+)",
+        price_text,
+    )
+    maximum_price = Decimal(price_match.group(1).replace(",", "")) if price_match else None
+    rating_match = re.search(r"\b(?:rating|rated)\s*(?:above|over|at\s+least|of)?\s*(\d(?:\.\d)?)\b", normalized)
+    minimum_rating = Decimal(rating_match.group(1)) if rating_match else None
+    eta_match = re.search(r"\b(?:within|under|below|less\s+than|at\s+most)\s*(\d+)\s*(?:min|minutes|mins)\b", normalized)
+    maximum_delivery_minutes = int(eta_match.group(1)) if eta_match else None
+    if re.search(r"\b(?:mild|less\s+spicy|not\s+(?:too\s+)?spicy)\b", normalized):
+        spice_filter = "mild"
+    elif re.search(r"\b(?:spicy|hot)\b", normalized):
+        spice_filter = "spicy"
+    else:
+        spice_filter = None
+    cleaned = re.sub(r"(?:under|below|less\s+than|at\s+most|up\s+to|upto|budget(?:\s+of)?)\s*(?:\u20b9|rs\.?\s*)?[\d,]+", " ", normalized)
+    cleaned = re.sub(r"\u20b9\s*[\d,]+|\brs\.?\s*[\d,]+|\b\d+\s*(?:minutes?|mins?)\b", " ", cleaned)
+    cleaned = re.sub(r"\b(?:rating|rated)\s*(?:above|over|at\s+least|of)?\s*\d(?:\.\d)?\b", " ", cleaned)
+    query_terms = [
+        token for token in re.findall(r"[a-z0-9]+", cleaned)
+        if token not in _FILTER_WORDS and not token.isdigit()
+    ]
+    return maximum_price, spice_filter, query_terms, minimum_rating, maximum_delivery_minutes
+
+
+def discover_menu_items(
+    session: Session,
+    user: User,
+    query: str,
+) -> DishDiscoveryRead:
+    maximum_price, spice_filter, terms, minimum_rating, maximum_delivery_minutes = _discovery_filters(query)
+    profile = user.profile
+    city_values = list(session.scalars(select(Restaurant.city).distinct()).all())
+    cuisine_values = list(session.scalars(select(Restaurant.cuisine).distinct()).all())
+    explicit_city = next((value for value in city_values if value.casefold() in query.casefold()), None)
+    explicit_cuisine = next((value for value in cuisine_values if value.casefold() in query.casefold()), None)
+    location_terms = {
+        token for label in (explicit_city, explicit_cuisine) if label
+        for token in re.findall(r"[a-z0-9]+", label.casefold())
+    }
+    terms = [term for term in terms if term not in location_terms]
+    statement = (
+        select(Dish, Restaurant)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(
+            Dish.is_available.is_(True),
+            Restaurant.is_open.is_(True),
+            Restaurant.delivery_available.is_(True),
+        )
+    )
+    city = explicit_city or ((profile.location_city or profile.default_city) if profile else None)
+    if city:
+        statement = statement.where(Restaurant.city.ilike(city))
+    if explicit_cuisine:
+        statement = statement.where(Restaurant.cuisine.ilike(explicit_cuisine))
+    if minimum_rating is not None:
+        statement = statement.where(Restaurant.rating >= minimum_rating)
+    if maximum_price is not None:
+        statement = statement.where(Dish.price <= maximum_price)
+    if spice_filter == "spicy":
+        statement = statement.where(Dish.spice_level.in_(("medium", "hot")))
+    elif spice_filter == "mild":
+        statement = statement.where(Dish.spice_level.in_(("mild", "medium")))
+    explicit_jain = bool(re.search(r"\bjain\b", query, re.I))
+    explicit_vegetarian = bool(
+        re.search(r"\bvegetarian\b|(?<!non-)\bveg\b", query, re.I)
+        and not re.search(r"\bnon[ -]vegetarian\b|\bnon[ -]veg\b", query, re.I)
+    )
+    explicit_eggetarian = bool(re.search(r"\beggetarian\b", query, re.I))
+    dietary_filter = None
+    if profile and profile.diet in {"veg", "jain"}:
+        dietary_filter = "vegetarian"
+        statement = statement.where(Dish.dietary_classification == "vegetarian")
+    elif profile and profile.diet == "eggetarian":
+        dietary_filter = "eggetarian"
+        statement = statement.where(Dish.dietary_classification.in_(("vegetarian", "eggetarian")))
+    elif explicit_jain or explicit_vegetarian:
+        dietary_filter = "vegetarian"
+        statement = statement.where(Dish.dietary_classification == "vegetarian")
+    elif explicit_eggetarian:
+        dietary_filter = "eggetarian"
+        statement = statement.where(Dish.dietary_classification.in_(("vegetarian", "eggetarian")))
+    if (profile and profile.diet == "jain") or explicit_jain:
+        statement = statement.where(Dish.jain_friendly.is_(True))
+    for term in terms:
+        statement = statement.where(Dish.name.ilike(f"%{term}%"))
+    statement = statement.order_by(Restaurant.rating.desc(), Dish.price, Dish.name).limit(60)
+
+    needs_location = bool(
+        maximum_delivery_minutes is not None
+        and (profile is None or profile.current_latitude is None or profile.current_longitude is None)
+    )
+    results: list[DishDiscoveryItem] = []
+    for dish, restaurant in session.execute(statement).all():
+        if needs_location:
+            continue
+        delivery_estimate = None
+        if profile and profile.current_latitude is not None and profile.current_longitude is not None:
+            delivery_estimate = estimate_delivery(
+                restaurant, dish.preparation_time_minutes,
+                profile.current_latitude, profile.current_longitude,
+            )
+            if delivery_estimate.distance_km > float(restaurant.delivery_radius_km):
+                continue
+            if maximum_delivery_minutes is not None and delivery_estimate.total_eta_minutes > maximum_delivery_minutes:
+                continue
+        if profile and profile.allergens:
+            if not dish.allergen_information_complete:
+                continue
+            dish_allergens = {str(value).casefold() for value in (dish.allergens or [])}
+            if any(str(value).casefold() in dish_allergens for value in profile.allergens):
+                continue
+        restaurant_read = RestaurantRead.model_validate(restaurant)
+        availability = build_restaurant_availability(
+            restaurant_read,
+            has_available_dishes=True,
+        )
+        results.append(
+            DishDiscoveryItem(
+                restaurant=availability,
+                dish=MenuDishRead(
+                    **DishRead.model_validate(dish).model_dump(),
+                    estimated_delivery=delivery_estimate,
+                    orderable=restaurant.is_open and restaurant.delivery_available,
+                ),
+            )
+        )
+    return DishDiscoveryRead(
+        query=query,
+        maximum_price=maximum_price,
+        spice_filter=spice_filter,
+        dietary_filter=dietary_filter,
+        minimum_rating=minimum_rating,
+        maximum_delivery_minutes=maximum_delivery_minutes,
+        needs_location=needs_location,
+        results=results,
+    )
 
 
 def discover_restaurants(
@@ -25,8 +184,10 @@ def discover_restaurants(
     *,
     city: str | None = None,
     cuisine: str | None = None,
+    restaurant_name: str | None = None,
     dietary_classification: str | None = None,
     maximum_dish_price: Decimal | None = None,
+    dish_query: str | None = None,
     minimum_rating: Decimal | None = None,
     maximum_delivery_eta_minutes: int | None = None,
     is_open: bool | None = None,
@@ -43,8 +204,10 @@ def discover_restaurants(
         session,
         city=city,
         cuisine=cuisine,
+        restaurant_name=restaurant_name,
         dietary_classification=dietary_classification,
         maximum_dish_price=maximum_dish_price,
+        dish_query=dish_query,
         minimum_rating=minimum_rating,
         is_open=is_open,
         jain_friendly=jain_friendly,

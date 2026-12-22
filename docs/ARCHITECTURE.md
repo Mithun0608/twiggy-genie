@@ -63,8 +63,13 @@ currently in memory.
 `backend/app/core/config.py` reads settings from environment variables and a
 local `.env` file. `.env.example` documents required local values; `.env` is
 ignored by Git. Database URLs and JWT signing keys must be supplied at runtime.
-Genie also requires `OPENAI_API_KEY`; `GENIE_MODEL`, `GENIE_API_URL`, and
-`MCP_SERVER_URL` control the model and service endpoints.
+Genie uses a server-side provider manager for Groq, Gemini, OpenRouter, and
+Ollama. `LLM_MODE`, `LLM_PROVIDER`, and `LLM_FALLBACK_ORDER` select automatic
+fallback or a user-selected provider. Model IDs and credentials come from
+server environment variables; credentials are never stored in user rows or
+returned to the frontend. Fallback occurs during intent parsing, before a
+commerce tool executes, so it cannot replay order operations. `GENIE_API_URL`
+and `MCP_SERVER_URL` control the internal service endpoints.
 
 ## Persistence and migrations
 

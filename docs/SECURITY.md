@@ -78,3 +78,13 @@ Run the backend suite from the repository root:
 ```powershell
 python -m pytest backend/tests
 ```
+
+## LLM provider boundary
+
+The provider manager supplies only structured intent parsing to the existing
+LangGraph. Credentials are server-side environment values and never appear in
+user records or API responses. A selected model only proposes typed intent;
+commerce tools and the backend services remain authoritative for authentication,
+allergens, diet, budgets, confirmation IDs, order placement, and ownership.
+Provider fallback is limited to the pre-tool intent parsing step. The workflow
+does not retry a turn after a commerce operation has run.

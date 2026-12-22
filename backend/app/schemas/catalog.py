@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.app.services.images import food_image_url
+
 SourceType = Literal["official", "synthetic"]
 DietaryClassification = Literal["vegetarian", "eggetarian", "non_vegetarian"]
 EggClassification = Literal["egg_free", "contains_egg"]
@@ -25,6 +27,7 @@ class RestaurantImportRecord(ImportRecord):
     city: str = Field(min_length=1, max_length=100)
     address: str = Field(min_length=1, max_length=500)
     cuisine: str = Field(min_length=1, max_length=100)
+    image_url: str | None = Field(default=None, max_length=1000)
     rating: Decimal = Field(ge=0, le=5)
     opening_time: time
     closing_time: time
@@ -52,6 +55,7 @@ class DishImportRecord(ImportRecord):
     portion_size: str = Field(default="regular", min_length=1, max_length=32)
     price: Decimal = Field(ge=0)
     cuisine: str = Field(min_length=1, max_length=100)
+    image_url: str | None = Field(default=None, max_length=1000)
     dietary_classification: DietaryClassification
     jain_friendly: bool
     egg_classification: EggClassification
@@ -122,6 +126,7 @@ class RestaurantRead(BaseModel):
     city: str
     address: str
     cuisine: str
+    image_url: str | None = None
     rating: Decimal
     # These are local wall-clock values serialized as HH:MM:SS without an
     # offset. RFC 3339's `time` format requires an offset, so omit that format
@@ -139,6 +144,13 @@ class RestaurantRead(BaseModel):
     delivery_radius_km: Decimal
     delivery_available: bool
 
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def provide_synthetic_restaurant_image(cls, value: object, info: object) -> object:
+        source_type = getattr(info, "data", {}).get("source_type")
+        cuisine = getattr(info, "data", {}).get("cuisine", "restaurant")
+        return value or (food_image_url(str(cuisine), category="restaurant") if source_type == "synthetic" else None)
+
 
 class DishRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -152,6 +164,12 @@ class DishRead(BaseModel):
     portion_size: str
     price: Decimal
     cuisine: str
+    image_url: str | None = None
+    image_source: str | None = None
+    image_category: str | None = None
+    image_license: str | None = None
+    image_verified: bool = False
+    image_dataset_id: str | None = None
     dietary_classification: DietaryClassification
     jain_friendly: bool
     egg_classification: EggClassification
@@ -161,6 +179,23 @@ class DishRead(BaseModel):
     description: str
     is_available: bool
     allergen_information_complete: bool
+
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def provide_synthetic_dish_image(cls, value: object, info: object) -> object:
+        source_type = getattr(info, "data", {}).get("source_type")
+        name = getattr(info, "data", {}).get("name", "dish")
+        return value or (food_image_url(str(name)) if source_type == "synthetic" else None)
+
+    @field_validator("image_source", mode="before")
+    @classmethod
+    def mark_synthetic_image_source(cls, value: object, info: object) -> object:
+        return value or ("synthetic-category-placeholder" if getattr(info, "data", {}).get("source_type") == "synthetic" else None)
+
+    @field_validator("image_category", mode="before")
+    @classmethod
+    def mark_synthetic_image_category(cls, value: object, info: object) -> object:
+        return value or ("category-placeholder" if getattr(info, "data", {}).get("source_type") == "synthetic" else None)
 
 
 class DeliveryEstimate(BaseModel):
@@ -188,3 +223,20 @@ class MenuDishRead(DishRead):
 class RestaurantMenuRead(BaseModel):
     restaurant: RestaurantAvailabilityRead
     dishes: list[MenuDishRead]
+
+
+class DishDiscoveryItem(BaseModel):
+    restaurant: RestaurantAvailabilityRead
+    dish: MenuDishRead
+
+
+class DishDiscoveryRead(BaseModel):
+    query: str
+    maximum_price: Decimal | None = None
+    spice_filter: Literal["spicy", "mild"] | None = None
+    dietary_filter: DietaryClassification | None = None
+    cuisine_filter: str | None = None
+    minimum_rating: Decimal | None = None
+    maximum_delivery_minutes: int | None = None
+    needs_location: bool = False
+    results: list[DishDiscoveryItem]
