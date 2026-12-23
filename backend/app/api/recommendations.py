@@ -5,12 +5,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.app.api.auth import get_current_user
 from backend.app.core.database import get_db
 from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import rate_limiter
+from backend.app.core.observability import log_event
 from backend.app.models import User
 from backend.app.schemas.recommendations import RecommendationRead
 from backend.app.schemas.recommendation_feedback import (
@@ -52,6 +55,7 @@ def get_my_recommendation_feedback(
 
 @router.get("/me", response_model=RecommendationRead)
 async def read_my_recommendations(
+    request: Request,
     query: str | None = Query(default=None, max_length=200),
     maximum_price: Decimal | None = Query(default=None, ge=0, le=1_000_000),
     limit: int = Query(default=10, ge=1, le=30),
@@ -63,6 +67,7 @@ async def read_my_recommendations(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> RecommendationRead:
+    rate_limiter.check(request, "recommendations", get_settings().rate_limit_search_per_minute)
     if (latitude is None) != (longitude is None):
         raise HTTPException(status_code=422, detail="Latitude and longitude must be supplied together")
     if timezone_name:
@@ -84,7 +89,9 @@ async def read_my_recommendations(
             location_longitude=longitude,
         )
     except Exception as error:
-        logger.exception("recommendations_failed error=%s", type(error).__name__)
+        log_event(logger, logging.WARNING, "recommendations_request_failed", component="recommendations",
+                  category="database" if isinstance(error, SQLAlchemyError) else "other",
+                  outcome="failure")
         raise HTTPException(status_code=503, detail="Recommendations are temporarily unavailable") from None
 
 

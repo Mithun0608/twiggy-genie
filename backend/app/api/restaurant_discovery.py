@@ -4,12 +4,14 @@ import time
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
-from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
+from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import rate_limiter
+from backend.app.core.observability import current_request_id, log_event
 from backend.app.api.auth import get_current_user
 from backend.app.models import User
 from backend.app.repositories.catalog import (
@@ -42,10 +44,12 @@ Longitude = Annotated[Decimal | None, Query(ge=-180, le=180)]
 
 @router.get("/dishes/search", response_model=DishDiscoveryRead)
 async def search_menu_items(
+    request: Request,
     query: str = Query(min_length=1, max_length=200),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> DishDiscoveryRead:
+    rate_limiter.check(request, "search", get_settings().rate_limit_search_per_minute)
     """AI-assisted intent extraction over authoritative catalog search."""
     cleaned_query = query.strip()
     if not cleaned_query:
@@ -53,12 +57,15 @@ async def search_menu_items(
             status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
             detail="query must not be blank",
         )
-    request_id = str(uuid4())
+    request_id = current_request_id() or "unassigned"
     started = time.monotonic()
     stage = time.monotonic()
-    logger.info("search_stage request_id=%s stage=authentication_profile duration_ms=%d success=true", request_id, int((time.monotonic()-stage)*1000))
+    log_event(logger, logging.INFO, "search_stage_complete", component="search",
+              phase="authentication_profile", duration_ms=int((time.monotonic()-stage)*1000), outcome="success")
     intent = await extract_search_intent(cleaned_query, request_id=request_id)
-    logger.info("search_stage request_id=%s stage=intent_extraction duration_ms=%d success=true method=%s", request_id, int((time.monotonic()-stage)*1000), "llm_extraction" if intent else "deterministic_fallback")
+    log_event(logger, logging.INFO, "search_stage_complete", component="search",
+              phase="intent_extraction", duration_ms=int((time.monotonic()-stage)*1000),
+              outcome="success" if intent else "failure")
     stage = time.monotonic()
     try:
         candidate_ids, search_mode, rrf_scores, keyword_ids, semantic_ids = retrieve_hybrid_candidates(
@@ -82,10 +89,15 @@ async def search_menu_items(
             }) for item in result.results]
         result = result.model_copy(update={"search_mode": search_mode})
     except Exception:
-        logger.exception("search_stage request_id=%s stage=database_search success=false", request_id)
+        log_event(logger, logging.WARNING, "search_stage_failed", component="search",
+                  phase="database_search", category="database", outcome="failure")
         raise HTTPException(status_code=503, detail="Catalog search is temporarily unavailable") from None
-    logger.info("search_stage request_id=%s stage=database_eligibility duration_ms=%d success=true results=%d", request_id, int((time.monotonic()-stage)*1000), len(result.results))
-    logger.info("search_stage request_id=%s stage=response_serialization duration_ms=%d success=true total_ms=%d", request_id, int((time.monotonic()-stage)*1000), int((time.monotonic()-started)*1000))
+    log_event(logger, logging.INFO, "search_stage_complete", component="search",
+              phase="database_eligibility", duration_ms=int((time.monotonic()-stage)*1000),
+              count=len(result.results), outcome="success")
+    log_event(logger, logging.INFO, "search_request_complete", component="search",
+              phase="response_serialization", duration_ms=int((time.monotonic()-started)*1000),
+              outcome="success")
     return result
 
 

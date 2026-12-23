@@ -1,11 +1,15 @@
 from datetime import datetime
+import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from backend.app.api.auth import get_current_user
 from backend.app.core.database import get_db
+from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import rate_limiter
+from backend.app.core.observability import log_event, metrics
 from backend.app.models import User
 from backend.app.schemas.orders import (
     OrderCreateRequest,
@@ -66,10 +70,12 @@ def create_order_preview(
             destination_longitude=longitude,
         )
     except OrderNotFound as error:
+        metrics.record_order("place", "rejected", "not_found")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
         ) from error
     except OrderPolicyViolation as error:
+        metrics.record_order("place", "rejected", "policy")
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(error)
         ) from error
@@ -77,10 +83,12 @@ def create_order_preview(
 
 @router.post("", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
 def create_order(
+    http_request: Request,
     request: OrderCreateRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> OrderRead:
+    rate_limiter.check(http_request, "order", get_settings().rate_limit_order_per_minute)
     try:
         order = place_order(
             session,
@@ -96,6 +104,10 @@ def create_order(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(error)
         ) from error
+    metrics.record_order("place", "success", "success")
+    log_event(logging.getLogger("backend.orders"), logging.INFO,
+              "order_placement_completed", component="orders",
+              operation="place", outcome="success")
     return OrderRead.model_validate(order)
 
 
@@ -162,14 +174,20 @@ def cancel_order(
     try:
         order = cancel_user_order(session, user.id, order_id)
     except OrderNotFound as error:
+        metrics.record_order("cancel", "rejected", "not_found")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
         ) from error
     except OrderPolicyViolation as error:
+        metrics.record_order("cancel", "rejected", "policy")
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(error)
         ) from error
     session.expire(order, ["events"])
     detail = OrderDetailRead.model_validate(order)
+    metrics.record_order("cancel", "success", "success")
+    log_event(logging.getLogger("backend.orders"), logging.INFO,
+              "order_cancellation_completed", component="orders",
+              operation="cancel", outcome="success")
     detail.events.sort(key=_event_sort_key)
     return detail

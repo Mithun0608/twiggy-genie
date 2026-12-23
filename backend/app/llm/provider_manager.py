@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import logging
+import asyncio
+import random
 import time
 from typing import Any
 
 from backend.app.core.config import Settings, get_settings
+from backend.app.core.observability import log_event, metrics
 
 logger = logging.getLogger(__name__)
 PROVIDERS = ("groq", "gemini", "openrouter", "ollama")
@@ -34,19 +37,26 @@ def create_chat_model(provider: str, *, settings: Settings | None = None) -> Any
     if not config["configured"]:
         raise ProviderError(f"{provider.title()} is not configured with credentials and a model.")
     model_name = config["model"]
+    timeout = settings.llm_request_timeout_seconds
     try:
         if provider == "groq":
             from langchain_groq import ChatGroq
-            return ChatGroq(model=model_name, api_key=settings.groq_api_key, temperature=0)
+            return ChatGroq(model=model_name, api_key=settings.groq_api_key,
+                            temperature=0, timeout=timeout, max_retries=0)
         if provider == "gemini":
             from langchain_google_genai import ChatGoogleGenerativeAI
-            return ChatGoogleGenerativeAI(model=model_name, google_api_key=settings.gemini_api_key, temperature=0)
+            return ChatGoogleGenerativeAI(model=model_name, google_api_key=settings.gemini_api_key,
+                                          temperature=0, request_timeout=timeout, retries=0)
         if provider == "openrouter":
             from langchain_openai import ChatOpenAI
             return ChatOpenAI(model=model_name, api_key=settings.openrouter_api_key,
-                              base_url=settings.openrouter_base_url, temperature=0)
+                              base_url=settings.openrouter_base_url, temperature=0,
+                              timeout=timeout, max_retries=0)
         from langchain_ollama import ChatOllama
-        return ChatOllama(model=model_name, base_url=settings.ollama_base_url, temperature=0)
+        return ChatOllama(model=model_name, base_url=settings.ollama_base_url,
+                          temperature=0,
+                          client_kwargs={"timeout": timeout},
+                          async_client_kwargs={"timeout": timeout})
     except ImportError as error:
         raise ProviderError(f"The {provider.title()} integration package is not installed.") from error
 
@@ -82,25 +92,98 @@ class ProviderManager:
                          if name.strip() in PROVIDERS and name.strip() != primary)
         errors: list[str] = []
         for candidate in order:
-            try:
-                started = time.monotonic()
-                model = create_chat_model(candidate, settings=settings).with_structured_output(schema)
-                result = await model.ainvoke(messages)
-                logger.info("llm_request provider=%s model=%s duration_ms=%d success=true",
-                            candidate, provider_config(settings, candidate)["model"],
-                            int((time.monotonic() - started) * 1000))
-                return result, candidate, str(provider_config(settings, candidate)["model"])
-            except Exception as error:
-                safe_error = normalize_provider_error(error)
-                errors.append(f"{candidate}: {safe_error}")
-                logger.warning("llm_request provider=%s success=false error=%s", candidate, safe_error)
-                if selected_mode == "manual":
-                    break
+            started = time.monotonic()
+            last_error: Exception | None = None
+            for attempt in range(settings.llm_max_retries + 1):
+                attempt_started = time.monotonic()
+                try:
+                    model = create_chat_model(candidate, settings=settings).with_structured_output(schema)
+                    result = await asyncio.wait_for(
+                        model.ainvoke(messages), timeout=settings.llm_request_timeout_seconds
+                    )
+                    if hasattr(schema, "model_validate"):
+                        result = schema.model_validate(result)
+                    _health[candidate] = {"connected": True, "status": "connected"}
+                    duration_ms = (time.monotonic() - attempt_started) * 1000
+                    metrics.record_llm(candidate, "intent", "success", "success", duration_ms)
+                    log_event(logger, logging.INFO, "llm_request_complete", component="llm",
+                              provider=candidate, operation="intent", outcome="success",
+                              duration_ms=round(duration_ms, 2))
+                    return result, candidate, str(provider_config(settings, candidate)["model"])
+                except Exception as error:
+                    last_error = error
+                    category = provider_error_category(error)
+                    duration_ms = (time.monotonic() - attempt_started) * 1000
+                    outcome = "timeout" if category == "timeout" else "failure"
+                    metrics.record_llm(candidate, "intent", outcome, category, duration_ms)
+                    if not _is_transient_provider_error(error) or attempt >= settings.llm_max_retries:
+                        break
+                    cap = min(
+                        settings.llm_retry_max_seconds,
+                        settings.llm_retry_base_seconds * (2 ** attempt),
+                    )
+                    metrics.record_llm_retry(candidate, category)
+                    log_event(logger, logging.WARNING, "llm_provider_retry", component="llm",
+                              provider=candidate, operation="intent", category=category,
+                              retry=True, attempt=attempt + 1)
+                    if cap:
+                        await asyncio.sleep(random.uniform(cap / 2, cap))
+            assert last_error is not None
+            safe_error = normalize_provider_error(last_error)
+            errors.append(f"{candidate}: {safe_error}")
+            mark_provider_failed(candidate)
+            log_event(logger, logging.WARNING, "llm_provider_failed", component="llm",
+                      provider=candidate, operation="intent", outcome="failure",
+                      category=provider_error_category(last_error))
+            if selected_mode == "manual":
+                break
+            next_index = order.index(candidate) + 1
+            if next_index < len(order):
+                fallback_provider = order[next_index]
+                metrics.record_llm_fallback(candidate, fallback_provider)
+                log_event(logger, logging.INFO, "llm_provider_fallback", component="llm",
+                          provider=candidate, fallback_provider=fallback_provider,
+                          operation="intent", outcome="success")
         raise ProviderError("Genie is temporarily unavailable. " + " ".join(errors))
 
 
+def _status_code(error: Exception) -> int | None:
+    status = getattr(error, "status_code", None)
+    if status is None:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def _is_transient_provider_error(error: Exception) -> bool:
+    code = _status_code(error)
+    if code is not None:
+        return code == 429 or code >= 500
+    if isinstance(error, (TimeoutError, ConnectionError, OSError)):
+        return True
+    text = str(error).casefold()
+    return any(term in text for term in ("timeout", "timed out", "connection", "temporarily unavailable"))
+
+
+def provider_error_category(error: Exception) -> str:
+    code = _status_code(error)
+    text = str(error).casefold()
+    if code in {401, 403} or "unauthorized" in text or "invalid api key" in text:
+        return "authentication"
+    if code == 429:
+        return "rate_limit"
+    if isinstance(error, TimeoutError) or "timeout" in text or "timed out" in text:
+        return "timeout"
+    if code is not None and code >= 500 or "connection" in text or "connecterror" in text:
+        return "unavailable"
+    if "validation" in type(error).__name__.casefold():
+        return "invalid_response"
+    if isinstance(error, ProviderError):
+        return "configuration"
+    return "other"
+
+
 def normalize_provider_error(error: Exception) -> str:
-    code = getattr(error, "status_code", None)
+    code = _status_code(error)
     text = str(error).casefold()
     if code == 401 or "unauthorized" in text or "invalid api key" in text:
         return "The provider rejected its server-side API key."
@@ -110,8 +193,12 @@ def normalize_provider_error(error: Exception) -> str:
         return "The provider request timed out."
     if "not found" in text or code == 404:
         return "The configured model is unavailable."
+    if code is not None and code >= 500:
+        return "The provider is temporarily unavailable."
     if "connection" in text or "connecterror" in text:
         return "The provider could not be reached."
+    if "validation" in type(error).__name__.casefold():
+        return "The provider returned an invalid structured response."
     return "The provider request failed."
 
 
@@ -128,8 +215,21 @@ async def test_provider(provider: str, settings: Settings | None = None) -> dict
 
     model = create_chat_model(provider, settings=settings).with_structured_output(GenieIntent)
     # This real structured response checks connectivity and schema/tool support.
-    await model.ainvoke("Return a clarification intent asking what food the user wants.")
+    try:
+        await model.ainvoke("Return a clarification intent asking what food the user wants.")
+    except Exception as error:
+        duration_ms = (time.monotonic() - started) * 1000
+        category = provider_error_category(error)
+        metrics.record_llm(provider, "provider_test", "timeout" if category == "timeout" else "failure", category, duration_ms)
+        log_event(logger, logging.WARNING, "llm_provider_test_failed", component="llm",
+                  provider=provider, operation="provider_test", outcome="failure", category=category,
+                  duration_ms=round(duration_ms, 2))
+        raise
     result = {"provider": provider, "model": model_name, "connected": True,
               "duration_ms": int((time.monotonic() - started) * 1000)}
+    metrics.record_llm(provider, "provider_test", "success", "success", result["duration_ms"])
+    log_event(logger, logging.INFO, "llm_provider_test_succeeded", component="llm",
+              provider=provider, operation="provider_test", outcome="success",
+              duration_ms=result["duration_ms"])
     _health[provider] = {"connected": True, "status": "connected"}
     return result

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+
+from backend.app.core.observability import log_event, metrics
 
 
 class GenieToolError(RuntimeError):
@@ -36,11 +39,20 @@ class CommerceGateway:
                     )
                 raise GenieToolError(error_text)
             if result.structured_content is None:
+                metrics.record_mcp_tool(name, "failure")
+                log_event(logging.getLogger("backend.mcp.gateway"), logging.WARNING,
+                          "mcp_tool_response_invalid", component="mcp",
+                          tool=name, outcome="failure", category="invalid_response")
                 raise GenieToolError("The commerce tool returned no structured result.")
             return result.structured_content
         except GenieToolError:
             raise
         except Exception as error:
+            category = "timeout" if "timeout" in type(error).__name__.casefold() else "unavailable"
+            metrics.record_mcp_tool(name, "failure")
+            log_event(logging.getLogger("backend.mcp.gateway"), logging.WARNING,
+                      "mcp_gateway_call_failed", component="mcp", tool=name,
+                      outcome="failure", category=category)
             data = getattr(error, "data", None)
             if isinstance(data, dict):
                 message = data.get("message")
@@ -74,6 +86,10 @@ class CommerceGateway:
         except GenieToolError:
             raise
         except Exception as error:
+            category = "timeout" if "timeout" in type(error).__name__.casefold() else "unavailable"
+            log_event(logging.getLogger("backend.mcp.gateway"), logging.WARNING,
+                      "commerce_api_request_failed", component="mcp",
+                      outcome="failure", category=category)
             raise GenieToolError(
                 "I could not reach the commerce API. Please try again shortly."
             ) from error

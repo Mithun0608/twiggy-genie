@@ -7,6 +7,7 @@ from backend.agent.graph.genie import build_genie_graph
 from backend.agent.graph.schemas import GenieChatRequest, GenieChatResponse
 from backend.app.api.auth import get_current_user
 from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import rate_limiter
 from backend.app.models import User
 
 router = APIRouter(prefix="/api/genie", tags=["genie"])
@@ -23,6 +24,7 @@ async def chat(
     request: Request,
     user: User = Depends(get_current_user),
 ) -> GenieChatResponse:
+    rate_limiter.check(request, "mcp", get_settings().rate_limit_mcp_per_minute)
     authorization = request.headers.get("authorization", "")
     scheme, separator, token = authorization.partition(" ")
     if not separator or scheme.casefold() != "bearer" or not token.strip():

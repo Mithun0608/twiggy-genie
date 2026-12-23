@@ -8,6 +8,7 @@ from sqlalchemy import func, select, literal_column
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
+from backend.app.core.observability import log_event
 from backend.app.models import Dish, Restaurant
 from backend.app.services.embeddings import encode_texts
 from backend.app.schemas.search_intent import SearchIntent
@@ -85,12 +86,14 @@ def retrieve_hybrid_candidates(
     semantic: list[UUID] = []
     try:
         keyword = _keyword_candidates(session, query, intent, limit)
-    except Exception as error:
-        logger.warning("retrieval request_id=%s method=keyword success=false reason=%s", request_id, type(error).__name__)
+    except Exception:
+        log_event(logger, logging.WARNING, "retrieval_stage_failed", component="search",
+                  phase="keyword", outcome="failure", category="other")
     try:
         semantic = _vector_candidates(session, query, limit)
-    except Exception as error:
-        logger.warning("retrieval request_id=%s method=semantic success=false reason=%s", request_id, type(error).__name__)
+    except Exception:
+        log_event(logger, logging.WARNING, "retrieval_stage_failed", component="search",
+                  phase="semantic", outcome="failure", category="other")
     if keyword and semantic:
         fused = reciprocal_rank_fusion([keyword, semantic], k=settings.semantic_rrf_constant)
         mode = "hybrid"
@@ -102,5 +105,8 @@ def retrieve_hybrid_candidates(
         mode = "keyword"
     ids = {dish_id for dish_id, _ in fused[:settings.semantic_result_limit]}
     scores = dict(fused)
-    logger.info("retrieval request_id=%s mode=%s keyword_candidates=%d semantic_candidates=%d result_candidates=%d duration_ms=%d", request_id, mode, len(keyword), len(semantic), len(ids), int((time.monotonic()-started)*1000))
+    log_event(logger, logging.INFO, "retrieval_completed", component="search",
+              mode=mode, keyword_candidates=len(keyword), semantic_candidates=len(semantic),
+              result_candidates=len(ids), duration_ms=int((time.monotonic()-started)*1000),
+              outcome="success")
     return ids, mode, scores, set(keyword), set(semantic)

@@ -1,7 +1,7 @@
 import secrets
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWTError
 from sqlalchemy import select
@@ -9,6 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
+from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import rate_limiter
 from backend.app.core.security import (
     create_access_token,
     decode_access_token,
@@ -120,13 +122,15 @@ def _register_user(
 
 
 @router.post("/auth/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def signup(request: SignupRequest, session: Session = Depends(get_db)) -> TokenResponse:
+def signup(request: SignupRequest, http_request: Request, session: Session = Depends(get_db)) -> TokenResponse:
+    rate_limiter.check(http_request, "signup", get_settings().rate_limit_signup_per_minute)
     user = _register_user(session, str(request.email), request.password, request.profile)
     return TokenResponse(access_token=create_access_token(str(user.id)))
 
 
 @router.post("/auth/login", response_model=TokenResponse)
-def login(request: LoginRequest, session: Session = Depends(get_db)) -> TokenResponse:
+def login(request: LoginRequest, http_request: Request, session: Session = Depends(get_db)) -> TokenResponse:
+    rate_limiter.check(http_request, "login", get_settings().rate_limit_login_per_minute)
     email = str(request.email).strip().lower()
     user = session.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(request.password, user.password_hash) or not user.is_active:
@@ -139,7 +143,8 @@ def login(request: LoginRequest, session: Session = Depends(get_db)) -> TokenRes
 
 
 @router.post("/eval/token", status_code=status.HTTP_200_OK)
-def create_eval_token(request: EvalTokenRequest, session: Session = Depends(get_db)) -> dict[str, str]:
+def create_eval_token(request: EvalTokenRequest, http_request: Request, session: Session = Depends(get_db)) -> dict[str, str]:
+    rate_limiter.check(http_request, "eval_token", get_settings().rate_limit_eval_token_per_minute)
     profile = ProfileInput(
         diet=request.diet,
         allergens=request.allergens,

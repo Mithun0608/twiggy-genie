@@ -7,6 +7,7 @@ import os
 from typing import Sequence
 
 from backend.app.core.config import get_settings
+from backend.app.core.observability import log_event
 
 logger = logging.getLogger(__name__)
 EMBEDDING_DIMENSION = 384
@@ -98,8 +99,9 @@ def embed_stale_dishes(session, *, batch_size: int | None = None) -> dict[str, i
             batch = stale[start:start + size]
             try:
                 vectors = encode_texts([text for _, text, _ in batch], batch_size=size)
-            except Exception as error:
-                logger.exception("dish_embedding_batch_failed first_dish_id=%s size=%d error=%s", batch[0][0].id, len(batch), type(error).__name__)
+            except Exception:
+                log_event(logger, logging.WARNING, "dish_embedding_batch_failed", component="embeddings",
+                          category="other", count=len(batch))
                 vectors = []
                 for dish, text, digest in batch:
                     try:
@@ -108,9 +110,10 @@ def embed_stale_dishes(session, *, batch_size: int | None = None) -> dict[str, i
                         dish.embedding_model = settings.embedding_model_name
                         dish.embedding_content_hash = digest
                         updated += 1
-                    except Exception as record_error:
+                    except Exception:
                         failed += 1
-                        logger.exception("dish_embedding_failed dish_id=%s error=%s", dish.id, type(record_error).__name__)
+                        log_event(logger, logging.WARNING, "dish_embedding_failed", component="embeddings",
+                                  category="other")
                 session.flush()
                 continue
             for (dish, _, digest), vector in zip(batch, vectors):
@@ -120,7 +123,8 @@ def embed_stale_dishes(session, *, batch_size: int | None = None) -> dict[str, i
                 updated += 1
             session.flush()
         session.commit()
-    logger.info("dish_embeddings total=%d updated=%d model=%s", total, updated, settings.embedding_model_name)
+    log_event(logger, logging.INFO, "dish_embeddings_completed", component="embeddings",
+              count=total, outcome="success")
     return {"total": total, "updated": updated, "unchanged": unchanged, "failed": failed}
 
 

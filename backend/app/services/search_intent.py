@@ -5,6 +5,7 @@ import logging
 import time
 
 from backend.app.core.config import get_settings
+from backend.app.core.observability import log_event, metrics
 from backend.app.llm.provider_manager import ProviderError, ProviderManager
 from backend.app.schemas.search_intent import SearchIntent
 
@@ -28,19 +29,27 @@ async def extract_search_intent(query: str, *, manager: ProviderManager | None =
             timeout=settings.search_intent_timeout_seconds,
         )
         intent = SearchIntent.from_result(result)
-        logger.info("search_intent request_id=%s method=llm_extraction provider=%s model=%s duration_ms=%.2f", request_id or "unassigned", provider, model, (time.monotonic()-started)*1000)
+        log_event(logger, logging.INFO, "search_intent_succeeded", component="search",
+                  provider=provider, operation="intent", outcome="success",
+                  duration_ms=round((time.monotonic()-started)*1000, 2))
         return intent
     except asyncio.TimeoutError:
-        logger.info("search_intent request_id=%s method=extraction_timeout reason=provider_timeout duration_ms=%.2f", request_id or "unassigned", settings.search_intent_timeout_seconds*1000)
-        logger.info("search_intent request_id=%s method=deterministic_fallback reason=timeout", request_id or "unassigned")
+        duration_ms = settings.search_intent_timeout_seconds * 1000
+        metrics.record_llm(settings.llm_provider, "intent", "timeout", "timeout", duration_ms)
+        log_event(logger, logging.WARNING, "search_intent_timed_out", component="search",
+                  provider=settings.llm_provider, operation="intent", outcome="timeout",
+                  category="timeout", duration_ms=round(duration_ms, 2))
+        log_event(logger, logging.INFO, "search_intent_deterministic_fallback", component="search",
+                  operation="intent", category="timeout", outcome="success")
         return None
     except (ProviderError, ValueError, TypeError) as error:
-        logger.info("search_intent request_id=%s method=extraction_failure reason=%s", request_id or "unassigned", type(error).__name__)
-        logger.info("search_intent request_id=%s method=deterministic_fallback reason=%s", request_id or "unassigned", type(error).__name__)
+        category = "invalid_response" if isinstance(error, (ValueError, TypeError)) else "unavailable"
+        log_event(logger, logging.INFO, "search_intent_deterministic_fallback", component="search",
+                  operation="intent", category=category, outcome="success")
         return None
     except Exception as error:
         # Provider adapters can surface validation and transport exceptions from several libraries.
-        logger.info("search_intent request_id=%s method=extraction_failure reason=%s", request_id or "unassigned", type(error).__name__)
-        logger.info("search_intent request_id=%s method=deterministic_fallback reason=%s", request_id or "unassigned", type(error).__name__)
+        log_event(logger, logging.INFO, "search_intent_deterministic_fallback", component="search",
+                  operation="intent", category="other", outcome="success")
         return None
 

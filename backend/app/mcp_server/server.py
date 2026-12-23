@@ -1,6 +1,9 @@
 from contextlib import contextmanager
 from datetime import datetime
 from decimal import Decimal
+from functools import wraps
+import logging
+import time
 from typing import Annotated, Generator, Literal, NoReturn
 from uuid import UUID
 
@@ -17,6 +20,7 @@ from backend.app.mcp_server.auth import (
 )
 from backend.app.mcp_server.schemas import RestaurantSearchResult
 from backend.app.models import OrderEvent, User
+from backend.app.core.observability import log_event, metrics
 from backend.app.schemas.catalog import (
     RestaurantRead,
     RestaurantSearchRead,
@@ -57,6 +61,38 @@ ORDER_EVENT_STATUS_ORDER = {
     "delivered": 4,
     "cancelled": 5,
 }
+
+
+def observe_mcp_tool(name: str):
+    def decorate(function):
+        @wraps(function)
+        def wrapped(*args, **kwargs):
+            started = time.perf_counter()
+            try:
+                result = function(*args, **kwargs)
+            except Exception:
+                metrics.record_mcp_tool(name, "failure")
+                if name == "place_order":
+                    metrics.record_order("place", "failure", "other")
+                elif name == "cancel_order":
+                    metrics.record_order("cancel", "failure", "other")
+                log_event(logging.getLogger("backend.mcp"), logging.WARNING,
+                          "mcp_tool_failed", component="mcp", tool=name,
+                          outcome="failure", category="other",
+                          duration_ms=round((time.perf_counter() - started) * 1000, 2))
+                raise
+            metrics.record_mcp_tool(name, "success")
+            if name == "place_order":
+                metrics.record_order("place", "success", "success")
+            elif name == "cancel_order":
+                metrics.record_order("cancel", "success", "success")
+            log_event(logging.getLogger("backend.mcp"), logging.INFO,
+                      "mcp_tool_completed", component="mcp", tool=name,
+                      outcome="success",
+                      duration_ms=round((time.perf_counter() - started) * 1000, 2))
+            return result
+        return wrapped
+    return decorate
 
 mcp = MCPServer(
     "Twiggy Genie",
@@ -122,6 +158,7 @@ def _event_sort_key(event: OrderEvent) -> tuple[datetime, int, str]:
 @mcp.tool(
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
 )
+@observe_mcp_tool("search_restaurants")
 def search_restaurants(
     city: Annotated[str | None, Field(max_length=100, description="Exact city filter.")] = None,
     cuisine: Annotated[str | None, Field(max_length=100, description="Exact cuisine filter.")] = None,
@@ -194,6 +231,7 @@ def search_restaurants(
 @mcp.tool(
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
 )
+@observe_mcp_tool("get_menu")
 def get_menu(
     restaurant_id: UUID,
     destination_latitude: Annotated[Decimal | None, Field(ge=-90, le=90)] = None,
@@ -214,6 +252,7 @@ def get_menu(
 
 
 @mcp.tool()
+@observe_mcp_tool("add_to_cart")
 def add_to_cart(
     dish_id: UUID,
     quantity: Annotated[int, Field(ge=1, le=99)] = 1,
@@ -232,6 +271,7 @@ def add_to_cart(
 @mcp.tool(
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
 )
+@observe_mcp_tool("view_cart")
 def view_cart() -> CartRead:
     """View the authenticated user's cart and backend-calculated totals."""
     with authenticated_session() as (session, user):
@@ -242,6 +282,7 @@ def view_cart() -> CartRead:
 
 
 @mcp.tool()
+@observe_mcp_tool("preview_order")
 def preview_order(
     delivery_address_id: UUID,
     destination_latitude: Annotated[Decimal | None, Field(ge=-90, le=90)] = None,
@@ -268,6 +309,7 @@ def preview_order(
 
 
 @mcp.tool()
+@observe_mcp_tool("place_order")
 def place_order(
     confirmation_id: UUID,
     budget_approved: Annotated[bool, Field(strict=True)] = False,
@@ -291,6 +333,7 @@ def place_order(
 @mcp.tool(
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False)
 )
+@observe_mcp_tool("track_order")
 def track_order(order_id: UUID) -> OrderTrackRead:
     """Track only the authenticated user's order and its status history."""
     with authenticated_session() as (session, user):
@@ -309,6 +352,7 @@ def track_order(order_id: UUID) -> OrderTrackRead:
 
 
 @mcp.tool()
+@observe_mcp_tool("cancel_order")
 def cancel_order(order_id: UUID) -> OrderDetailRead:
     """Cancel the authenticated user's order when its current status allows it."""
     with authenticated_session() as (session, user):
