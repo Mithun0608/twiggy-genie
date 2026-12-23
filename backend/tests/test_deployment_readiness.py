@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from fastapi.testclient import TestClient
 
+from backend.alembic.version_table import VERSION_COLUMN_LENGTH, make_version_table
 from backend.app.core.config import Settings
 from backend.app.core.deployment_checks import check_database_ready, expected_migration_heads
 
@@ -41,6 +42,12 @@ def test_database_readiness_rejects_outdated_revision():
 
 def test_expected_migration_heads_reads_existing_alembic_history():
     assert expected_migration_heads() == {"0016_recommendation_feedback"}
+
+
+def test_alembic_version_storage_supports_long_existing_revision_ids():
+    table = make_version_table("alembic_version", None, True)
+    assert table.c.version_num.type.length == VERSION_COLUMN_LENGTH == 128
+    assert len("0004_dish_allergen_information_completeness") > 32
 
 
 def test_production_configuration_rejects_development_database_defaults():

@@ -158,7 +158,13 @@ def _is_transient_provider_error(error: Exception) -> bool:
     code = _status_code(error)
     if code is not None:
         return code == 429 or code >= 500
-    if isinstance(error, (TimeoutError, ConnectionError, OSError)):
+    error_type = type(error).__name__.casefold()
+    if (
+        isinstance(error, (TimeoutError, ConnectionError, OSError))
+        or "timeout" in error_type
+        or "connection" in error_type
+        or "connecterror" in error_type
+    ):
         return True
     text = str(error).casefold()
     return any(term in text for term in ("timeout", "timed out", "connection", "temporarily unavailable"))
@@ -167,15 +173,30 @@ def _is_transient_provider_error(error: Exception) -> bool:
 def provider_error_category(error: Exception) -> str:
     code = _status_code(error)
     text = str(error).casefold()
+    error_type = type(error).__name__.casefold()
     if code in {401, 403} or "unauthorized" in text or "invalid api key" in text:
         return "authentication"
     if code == 429:
         return "rate_limit"
-    if isinstance(error, TimeoutError) or "timeout" in text or "timed out" in text:
+    if code == 404:
+        return "not_found"
+    if (
+        isinstance(error, TimeoutError)
+        or "timeout" in error_type
+        or "timed out" in error_type
+        or "timeout" in text
+        or "timed out" in text
+    ):
         return "timeout"
-    if code is not None and code >= 500 or "connection" in text or "connecterror" in text:
+    if (
+        (code is not None and code >= 500)
+        or "connection" in error_type
+        or "connecterror" in error_type
+        or "connection" in text
+        or "connecterror" in text
+    ):
         return "unavailable"
-    if "validation" in type(error).__name__.casefold():
+    if "validation" in error_type:
         return "invalid_response"
     if isinstance(error, ProviderError):
         return "configuration"
@@ -185,17 +206,18 @@ def provider_error_category(error: Exception) -> str:
 def normalize_provider_error(error: Exception) -> str:
     code = _status_code(error)
     text = str(error).casefold()
-    if code == 401 or "unauthorized" in text or "invalid api key" in text:
+    error_type = type(error).__name__.casefold()
+    if code in {401, 403} or "unauthorized" in text or "invalid api key" in text:
         return "The provider rejected its server-side API key."
     if code == 429:
         return "The provider rate limit or quota was reached."
-    if "timeout" in text or "timed out" in text:
+    if "timeout" in error_type or "timed out" in error_type or "timeout" in text or "timed out" in text:
         return "The provider request timed out."
-    if "not found" in text or code == 404:
+    if "not found" in error_type or "not found" in text or code == 404:
         return "The configured model is unavailable."
     if code is not None and code >= 500:
         return "The provider is temporarily unavailable."
-    if "connection" in text or "connecterror" in text:
+    if "connection" in error_type or "connecterror" in error_type or "connection" in text or "connecterror" in text:
         return "The provider could not be reached."
     if "validation" in type(error).__name__.casefold():
         return "The provider returned an invalid structured response."
@@ -216,7 +238,11 @@ async def test_provider(provider: str, settings: Settings | None = None) -> dict
     model = create_chat_model(provider, settings=settings).with_structured_output(GenieIntent)
     # This real structured response checks connectivity and schema/tool support.
     try:
-        await model.ainvoke("Return a clarification intent asking what food the user wants.")
+        result = await asyncio.wait_for(
+            model.ainvoke("Return a clarification intent asking what food the user wants."),
+            timeout=settings.llm_request_timeout_seconds,
+        )
+        GenieIntent.model_validate(result)
     except Exception as error:
         duration_ms = (time.monotonic() - started) * 1000
         category = provider_error_category(error)

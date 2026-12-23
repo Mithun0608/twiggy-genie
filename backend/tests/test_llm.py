@@ -69,3 +69,39 @@ def test_unconfigured_provider_has_no_model():
 def test_error_normalization_does_not_return_provider_payload():
     error = RuntimeError("provider exposed internal authentication token")
     assert provider_manager.normalize_provider_error(error) == "The provider request failed."
+
+
+def test_http_sdk_read_timeout_is_classified_and_retried():
+    class ReadTimeout(Exception):
+        pass
+
+    error = ReadTimeout()
+    assert provider_manager.provider_error_category(error) == "timeout"
+    assert provider_manager._is_transient_provider_error(error) is True
+    assert provider_manager.normalize_provider_error(error) == "The provider request timed out."
+
+
+def test_model_not_found_is_not_transient_and_is_normalized():
+    class ProviderNotFound(Exception):
+        status_code = 404
+
+    error = ProviderNotFound()
+    assert provider_manager.provider_error_category(error) == "not_found"
+    assert provider_manager._is_transient_provider_error(error) is False
+    assert provider_manager.normalize_provider_error(error) == "The configured model is unavailable."
+
+
+def test_provider_test_rejects_malformed_structured_result(monkeypatch):
+    settings = Settings(
+        _env_file=None,
+        groq_api_key="test-key",
+        groq_model="test-model",
+        llm_request_timeout_seconds=0.1,
+    )
+    monkeypatch.setattr(
+        provider_manager,
+        "create_chat_model",
+        lambda _provider, *, settings: FakeStructuredModel(result={"unexpected": "shape"}),
+    )
+    with pytest.raises(ValueError):
+        asyncio.run(provider_manager.test_provider("groq", settings))

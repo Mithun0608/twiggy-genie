@@ -177,6 +177,34 @@ def test_llm_rate_limit_uses_one_bounded_retry_then_fallback(monkeypatch):
     assert attempted == {"groq": 2, "gemini": 1}
 
 
+@pytest.mark.parametrize("failure", [ProviderStatusError(503), ConnectionError("unavailable")])
+def test_llm_server_and_network_failures_retry_then_fallback(monkeypatch, failure):
+    attempted = {"groq": 0, "gemini": 0}
+
+    async def call(provider):
+        attempted[provider] += 1
+        if provider == "groq":
+            raise failure
+        return {"ok": True}
+
+    async def no_wait(_delay):
+        return None
+
+    monkeypatch.setattr(
+        provider_manager,
+        "create_chat_model",
+        lambda provider, settings: FakeModel(lambda: call(provider)),
+    )
+    monkeypatch.setattr(provider_manager.asyncio, "sleep", no_wait)
+    _, provider, _ = asyncio.run(
+        provider_manager.ProviderManager(make_provider_settings()).parse_intent(
+            dict, [("human", "synthetic query")]
+        )
+    )
+    assert provider == "gemini"
+    assert attempted == {"groq": 2, "gemini": 1}
+
+
 def test_llm_authentication_error_is_not_retried_but_fallback_is_used(monkeypatch):
     attempted = {"groq": 0, "gemini": 0}
 
@@ -213,6 +241,30 @@ def test_invalid_structured_response_falls_back(monkeypatch):
     assert result.answer == "ok"
     assert calls == ["groq", "gemini"]
     assert provider == "gemini"
+
+
+def test_unsupported_structured_tool_call_falls_back_before_any_tool_runs(monkeypatch):
+    attempted = []
+
+    class UnsupportedStructuredOutput:
+        def with_structured_output(self, _schema):
+            raise RuntimeError("structured tool calling is unsupported")
+
+    def create(provider, settings):
+        attempted.append(provider)
+        if provider == "groq":
+            return UnsupportedStructuredOutput()
+        return FakeModel(lambda: asyncio.sleep(0, result={"ok": True}))
+
+    monkeypatch.setattr(provider_manager, "create_chat_model", create)
+    result, provider, _ = asyncio.run(
+        provider_manager.ProviderManager(make_provider_settings()).parse_intent(
+            dict, [("human", "synthetic query")]
+        )
+    )
+    assert result == {"ok": True}
+    assert provider == "gemini"
+    assert attempted == ["groq", "gemini"]
 
 
 def test_tool_timeout_is_not_replayed_and_mcp_client_is_closed(monkeypatch):

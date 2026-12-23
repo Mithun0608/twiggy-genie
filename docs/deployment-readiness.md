@@ -20,9 +20,12 @@ run as non-root users with dropped Linux capabilities and `no-new-privileges`.
 
 Copy `.env.compose.example` to `.env.compose`. The example is ignored by Git
 and Docker build contexts. Replace the database password and JWT placeholder
-with unique values. The database password must be URL-safe because Compose
-places it in `DATABASE_URL`. Generate a JWT secret with a cryptographically
-secure generator, for example `openssl rand -hex 48`.
+with unique values. Set `POSTGRES_PASSWORD` to the PostgreSQL role password and
+`POSTGRES_PASSWORD_URLENCODED` to its percent-encoded URL form; Compose uses the
+first for the database container and the second in `DATABASE_URL`. Keep the
+values matched and generate them through a secret manager or another protected
+process that does not print the password. Generate a JWT secret with a
+cryptographically secure generator, for example `openssl rand -hex 48`.
 
 Set `MCP_ALLOWED_HOSTS` to the exact host names that the MCP proxy will send.
 Set `MCP_ALLOWED_ORIGINS` to exact browser origins that need MCP CORS, or leave

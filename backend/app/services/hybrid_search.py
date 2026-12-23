@@ -4,7 +4,7 @@ import logging
 import time
 from uuid import UUID
 
-from sqlalchemy import func, select, literal_column
+from sqlalchemy import Boolean, func, select, literal_column
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
@@ -49,7 +49,8 @@ def _keyword_candidates(session: Session, query: str, intent: SearchIntent | Non
         )
         dish_match = Dish.name.ilike(f"%{search_text}%")
         exact_match = func.lower(Dish.name) == search_text.casefold()
-        statement = statement.where(document.op("@@")(terms) | dish_match | restaurant_match).order_by(exact_match.desc(), rank.desc(), Dish.id)
+        text_match = document.op("@@", return_type=Boolean)(terms)
+        statement = statement.where(text_match | dish_match | restaurant_match).order_by(exact_match.desc(), rank.desc(), Dish.id)
     else:
         pattern = f"%{search_text}%"
         statement = statement.where(

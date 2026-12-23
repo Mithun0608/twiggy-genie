@@ -1,6 +1,7 @@
+
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-twiggy_genie}
@@ -14,7 +15,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    networks: [database]
+    networks:
+      - database
     security_opt:
       - no-new-privileges:true
 
@@ -25,7 +27,7 @@ services:
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in .env.compose}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}@db:5432/${POSTGRES_DB:-twiggy_genie}
+      DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in .env.compose}:${POSTGRES_PASSWORD_URLENCODED:?Set POSTGRES_PASSWORD_URLENCODED in .env.compose}@db:5432/${POSTGRES_DB:-twiggy_genie}"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.compose}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:?Set MCP_ALLOWED_HOSTS in .env.compose}
@@ -62,7 +64,9 @@ services:
     volumes:
       - food_images:/app/backend/static/food-images
       - embedding_cache:/app/backend/data/huggingface-cache
-    networks: [database, frontend]
+    networks:
+      - database
+      - frontend
     extra_hosts:
       - host.docker.internal:host-gateway
     read_only: true
@@ -70,7 +74,8 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
     security_opt:
       - no-new-privileges:true
-    cap_drop: [ALL]
+    cap_drop:
+      - ALL
 
   frontend:
     build:
@@ -84,23 +89,33 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
-    networks: [frontend]
+    networks:
+      - frontend
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
     security_opt:
       - no-new-privileges:true
-    cap_drop: [ALL]
+    cap_drop:
+      - ALL
 
   migrate:
-    profiles: [tools]
+    profiles:
+      - tools
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: ["python", "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
+    command:
+      - python
+      - -m
+      - alembic
+      - -c
+      - backend/alembic.ini
+      - upgrade
+      - head
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in .env.compose}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}@db:5432/${POSTGRES_DB:-twiggy_genie}
+      DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in .env.compose}:${POSTGRES_PASSWORD_URLENCODED:?Set POSTGRES_PASSWORD_URLENCODED in .env.compose}@db:5432/${POSTGRES_DB:-twiggy_genie}"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.compose}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:?Set MCP_ALLOWED_HOSTS in .env.compose}
@@ -108,10 +123,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    networks: [database]
+    networks:
+      - database
     security_opt:
       - no-new-privileges:true
-    cap_drop: [ALL]
+    cap_drop:
+      - ALL
 
 networks:
   database:
