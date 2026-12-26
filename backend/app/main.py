@@ -1,6 +1,9 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import logging
+import os
+import sys
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -75,7 +78,17 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         async with mcp.session_manager.run():
             log_event(logging.getLogger("backend.lifecycle"), logging.INFO,
                       "mcp_session_manager_started", component="mcp")
+            warmup_task = None
+            if (
+                settings.semantic_embeddings_enabled
+                and "pytest" not in sys.modules
+                and "PYTEST_CURRENT_TEST" not in os.environ
+            ):
+                from backend.app.services.embeddings import warmup_embedding_model
+                warmup_task = asyncio.create_task(asyncio.to_thread(warmup_embedding_model))
             yield
+            if warmup_task is not None and not warmup_task.done():
+                warmup_task.cancel()
     finally:
         log_event(logging.getLogger("backend.lifecycle"), logging.INFO,
                   "application_stopping", component="lifecycle", environment=settings.environment)

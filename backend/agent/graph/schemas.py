@@ -44,6 +44,21 @@ class GenieIntent(BaseModel):
     order_id: UUID | None = None
     clarification: str | None = Field(default=None, max_length=400)
 
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_llm_nulls(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        cleaned = dict(value)
+        if "allergens_to_avoid" in cleaned and cleaned["allergens_to_avoid"] is None:
+            cleaned["allergens_to_avoid"] = []
+        for bool_field in ("spicy", "less_spicy"):
+            if bool_field in cleaned and cleaned[bool_field] is None:
+                cleaned[bool_field] = False
+        if "quantity" in cleaned and cleaned["quantity"] is None:
+            cleaned["quantity"] = 1
+        return cleaned
+
     @model_validator(mode="after")
     def require_coordinate_pair(self) -> "GenieIntent":
         if (self.destination_latitude is None) != (self.destination_longitude is None):

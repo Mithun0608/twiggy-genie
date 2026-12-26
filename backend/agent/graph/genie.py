@@ -138,8 +138,67 @@ def _append_trace(
     )
 
 
+def _deterministic_genie_intent(message: str, context: dict[str, Any]) -> GenieIntent:
+    """Deterministic fallback intent parser when all configured LLM providers fail."""
+    from backend.app.services.restaurant_discovery import parse_discovery_query
+
+    lowered = message.casefold().strip()
+    if context.get("awaiting_approval") and _explicit_approval(message):
+        return GenieIntent(action="approve")
+    if context.get("awaiting_approval") and _explicit_rejection(message):
+        return GenieIntent(action="reject")
+    if re.search(r"\b(cancel)\b", lowered) and re.search(r"\border\b", lowered):
+        return GenieIntent(action="cancel", order_id=_order_id_from_message(message))
+    if re.search(r"\b(track|status|where is)\b", lowered) and re.search(r"\border\b", lowered):
+        return GenieIntent(action="track", order_id=_order_id_from_message(message))
+    if re.search(r"\b(another|different restaurant|other restaurant|switch restaurant)\b", lowered):
+        parsed = parse_discovery_query(message)
+        return GenieIntent(
+            action="another",
+            food_query=" ".join(parsed.terms) if parsed.terms else None,
+            budget=parsed.maximum_price,
+            minimum_rating=parsed.minimum_rating,
+            maximum_delivery_eta_minutes=parsed.maximum_delivery_minutes,
+            allergens_to_avoid=list(parsed.excluded_allergens),
+            spicy=parsed.spice_filter == "spicy",
+            less_spicy=parsed.spice_filter == "mild",
+        )
+    if re.search(r"\b(remove|delete|drop|update|change|increase|decrease|make it|swap|replace)\b", lowered):
+        qty_match = re.search(r"\b(\d+)\b", lowered)
+        word_qty = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+        qty = int(qty_match.group(1)) if qty_match else next(
+            (val for word, val in word_qty.items() if re.search(rf"\b{word}\b", lowered)), 1
+        )
+        parsed = parse_discovery_query(message)
+        return GenieIntent(
+            action="modify",
+            quantity=max(1, min(99, qty)),
+            food_query=" ".join(parsed.terms) if parsed.terms else None,
+            budget=parsed.maximum_price,
+        )
+    parsed = parse_discovery_query(message)
+    if parsed.terms or parsed.maximum_price is not None or parsed.minimum_rating is not None or parsed.maximum_delivery_minutes is not None or parsed.dietary_preference or parsed.excluded_allergens or parsed.is_restaurant_query:
+        return GenieIntent(
+            action="order",
+            food_query=" ".join(parsed.terms) if parsed.terms else None,
+            budget=parsed.maximum_price,
+            minimum_rating=parsed.minimum_rating,
+            maximum_delivery_eta_minutes=parsed.maximum_delivery_minutes,
+            dietary_classification=parsed.dietary_preference,
+            allergens_to_avoid=list(parsed.excluded_allergens),
+            spicy=parsed.spice_filter == "spicy",
+            less_spicy=parsed.spice_filter == "mild",
+        )
+    return GenieIntent(
+        action="clarify",
+        clarification="Tell me which dish or restaurant you'd like to order from, or ask to track or cancel an order.",
+    )
+
+
 async def _default_intent_parser(message: str, context: dict[str, Any]) -> GenieIntent:
-    from backend.app.llm.provider_manager import ProviderManager
+    from backend.app.core.config import get_settings
+    from backend.app.llm.provider_manager import ProviderError, ProviderManager
+    settings = get_settings()
     system = (
         "You are the intent parser for a food ordering workflow. Extract only "
         "the user's intent and constraints. The supplied profile and current "
@@ -151,28 +210,34 @@ async def _default_intent_parser(message: str, context: dict[str, Any]) -> Genie
         "the new answer into it and preserve its other constraints. For a "
         "new request use action=order; for a cart edit use action=modify; "
         "for a request to try another restaurant use action=another. "
-        "Extract the requested dish into food_query; distinguish egg dishes as "
+        "Extract the requested dish into food_query (not cuisine); distinguish egg dishes as "
         "eggetarian from egg-free vegetarian dishes; capture explicit budget, "
         "minimum rating, maximum delivery time, spice, allergens, quantity, "
         "cuisine, and preferred restaurant name. Do not infer vegetarian unless "
         "the user or saved profile says so."
     )
-    result, provider, model_name = await ProviderManager().parse_intent(
-        GenieIntent,
-        [
-            ("system", system),
-            (
-                "human",
-                f"Current authenticated profile and cart context: {context!r}\n"
-                f"User's latest message: {message}",
-            ),
-        ],
-        mode=context.get("llm_mode"),
-        provider=context.get("llm_provider"),
-    )
-    context["used_llm_provider"] = provider
-    context["used_llm_model"] = model_name
-    return result
+    try:
+        result, provider, model_name = await ProviderManager(settings).parse_intent(
+            GenieIntent,
+            [
+                ("system", system),
+                (
+                    "human",
+                    f"Current authenticated profile and cart context: {context!r}\n"
+                    f"User's latest message: {message}",
+                ),
+            ],
+            mode=context.get("llm_mode"),
+            provider=context.get("llm_provider"),
+            total_timeout_seconds=min(20.0, settings.llm_request_timeout_seconds * 2),
+        )
+        context["used_llm_provider"] = provider
+        context["used_llm_model"] = model_name
+        return result
+    except ProviderError:
+        context["used_llm_provider"] = "deterministic"
+        context["used_llm_model"] = "fallback"
+        return _deterministic_genie_intent(message, context)
 
 
 def _gateway(config: dict[str, Any], factory: GatewayFactory | None) -> Any:

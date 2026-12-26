@@ -6,3 +6,13 @@ export function discoveryMessage(discovery) {
   }
   return "I couldn't find an available menu item matching all of those filters in your city. Try another dish or relax one of the conditions.";
 }
+
+export function restaurantDiscoveryMessage(discovery) {
+  if (discovery.needs_location) {
+    return discovery.explanation || "I need your delivery location to filter restaurants by delivery time. Detect or save your location, then ask again.";
+  }
+  if (discovery.results?.length) {
+    return `I found ${discovery.results.length} open restaurant${discovery.results.length === 1 ? "" : "s"} matching your request. Select a restaurant below to browse its available menu.`;
+  }
+  return "I couldn't find an open restaurant matching all of those filters in your city. Try relaxing one of the conditions.";
+}

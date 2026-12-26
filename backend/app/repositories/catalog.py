@@ -57,13 +57,15 @@ def search_restaurant_candidates(
     # restaurant can be returned even when none of its dishes match the food
     # request, and relevant restaurants can be pushed beyond the result limit.
     ignored_words = {
-        "a", "an", "the", "me", "my", "some", "good", "best", "nice",
-        "find", "give", "gives", "want", "please", "food", "dish", "dishes",
-        "restaurant", "restaurants", "restro", "which", "serves", "serve",
-        "serving", "under", "below", "less", "than", "with", "and", "for",
-        "near", "spicy", "mild", "hot", "healthy", "something", "any", "that",
-        "has", "have", "show", "recommend", "suggest", "breakfast", "meal",
-        "veg", "vegetarian", "jain",
+        "a", "an", "the", "me", "my", "some", "good", "best", "top", "nice",
+        "great", "find", "give", "gives", "want", "please", "food", "dish", "dishes",
+        "restaurant", "restaurants", "restorent", "restraunt", "resturant", "restro",
+        "restros", "place", "places", "eatery", "eateries", "which", "serves", "serve",
+        "serving", "under", "below", "less", "than", "with", "without", "and", "for",
+        "near", "nearby", "around", "spicy", "mild", "hot", "healthy", "something",
+        "any", "that", "has", "have", "show", "recommend", "suggest", "breakfast",
+        "meal", "veg", "vegetarian", "jain", "rated", "rating", "above", "over",
+        "within", "arriving", "minutes", "minute", "min", "mins", "deliver", "delivery",
     }
     query_terms = [
         term for term in re.findall(r"[a-z0-9]+", dish_query.casefold())
@@ -88,7 +90,7 @@ def search_restaurant_candidates(
         .scalar_subquery()
     )
     statement = select(Restaurant, minimum_preparation).order_by(
-        Restaurant.name, Restaurant.id
+        Restaurant.rating.desc(), Restaurant.name, Restaurant.id
     )
     if city is not None:
         statement = statement.where(Restaurant.city.ilike(city))

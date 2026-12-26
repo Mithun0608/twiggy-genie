@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SearchIntent(BaseModel):
@@ -20,6 +20,21 @@ class SearchIntent(BaseModel):
     minimum_rating: Decimal | None = Field(default=None, ge=0, le=5)
     maximum_delivery_minutes: int | None = Field(default=None, ge=1, le=1440)
     needs_location: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_llm_nulls(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        cleaned = dict(value)
+        for list_field in ("ingredients", "allergens_to_avoid"):
+            if list_field in cleaned and cleaned[list_field] is None:
+                cleaned[list_field] = []
+        if "needs_location" in cleaned and cleaned["needs_location"] is None:
+            cleaned["needs_location"] = False
+        if cleaned.get("spice_level") in ("hot", "spicy"):
+            cleaned["spice_level"] = "high"
+        return cleaned
 
     @classmethod
     def from_result(cls, value: object) -> "SearchIntent":

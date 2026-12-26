@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 import logging
@@ -17,15 +17,22 @@ async def extract_search_intent(query: str, *, manager: ProviderManager | None =
     """Return validated intent, or None so callers can use deterministic parsing."""
     settings = get_settings()
     manager = manager or ProviderManager(settings)
-    prompt = (
-        "Extract food search intent from this user query. Return only fields supported by the text. "
-        "Do not invent menu items, prices, availability, restaurants, ratings, or locations. "
-        "For requests like 'near me', set needs_location true. User query: " + query
+    system = (
+        "You extract structured food-search filters from a user query. "
+        "Return only fields directly supported by the query text; never invent dishes, cuisines, prices, ratings, or locations. "
+        "Put specific dish names (e.g. 'biryani', 'chicken biryani', 'fish curry') in 'dish', NOT in 'cuisine'. "
+        "Put 'cuisine' only if a cuisine style is explicitly named (e.g. 'North Indian', 'South Indian', 'Chinese', 'Arabian', 'Bengali', 'Kerala', 'Hyderabadi'). "
+        "Leave 'dish' null for generic requests like 'vegetarian food', 'food under 200', or 'best restaurants near me'. "
+        "Set 'maximum_price' only for explicit prices/budgets (never treat minutes or star ratings as price). "
+        "Set 'minimum_rating' for rating floors like 'rated above 4'. "
+        "Set 'maximum_delivery_minutes' for delivery time limits like 'within 30 minutes'. "
+        "Set 'allergens_to_avoid' when the user says 'without peanuts' or 'no dairy'. "
+        "Set 'needs_location' true ONLY when the user says 'near me', 'nearby', 'around me', or specifies a delivery time limit."
     )
     started = time.monotonic()
     try:
         result, provider, model = await asyncio.wait_for(
-            manager.parse_intent(SearchIntent, [("human", prompt)]),
+            manager.parse_intent(SearchIntent, [("system", system), ("human", f"User query: {query}")]),
             timeout=settings.search_intent_timeout_seconds,
         )
         intent = SearchIntent.from_result(result)

@@ -453,7 +453,7 @@ def _restaurant_rows() -> list[dict[str, object]]:
                     "rating": f"{Decimal('3.6') + Decimal(local_index % 15) / Decimal('10'):.1f}",
                     "opening_time": opening,
                     "closing_time": closing,
-                    "is_open": str(local_index % 6 not in (0, 5)).lower(),
+                    "is_open": str(local_index % 10 != 9).lower(),
                     "description": (
                         f"Synthetic development listing for {cuisine} food in {neighborhood}; "
                         "fictional restaurant, not an official assignment record."
@@ -464,11 +464,11 @@ def _restaurant_rows() -> list[dict[str, object]]:
                     # neighborhoods while preserving realistic delivery radii.
                     "latitude": f"{city.latitude + Decimal(local_index % 5 - 2) * Decimal('0.030'):.6f}",
                     "longitude": f"{city.longitude + (Decimal(local_index // 5) - Decimal('1.5')) * Decimal('0.040'):.6f}",
-                    "delivery_min_minutes": 25 + (local_index % 4) * 5,
-                    "delivery_max_minutes": 45 + (local_index % 4) * 5,
+                    "delivery_min_minutes": 20 + (local_index % 4) * 5,
+                    "delivery_max_minutes": 40 + (local_index % 4) * 5,
                     "delivery_fee": f"{Decimal('30') + Decimal(local_index % 5) * Decimal('5'):.2f}",
                     "minimum_order": f"{Decimal('150') + Decimal(local_index % 4) * Decimal('50'):.2f}",
-                    "delivery_radius_km": f"{Decimal('10') + Decimal(local_index % 5) / Decimal('2'):.2f}",
+                    "delivery_radius_km": f"{Decimal('16') + Decimal(local_index % 5) / Decimal('2'):.2f}",
                     "delivery_available": "true",
                 }
             )

@@ -22,6 +22,7 @@ from backend.app.schemas.catalog import (
     DietaryClassification,
     DishDiscoveryRead,
     RestaurantAvailabilityRead,
+    RestaurantDiscoveryRead,
     RestaurantMenuRead,
     RestaurantRead,
     RestaurantSearchRead,
@@ -29,8 +30,10 @@ from backend.app.schemas.catalog import (
 from backend.app.services.restaurant_discovery import (
     build_restaurant_availability,
     discover_restaurants,
+    discover_restaurants_by_query,
     discover_menu_items,
     get_restaurant_menu,
+    resolve_discovery_scope,
 )
 from backend.app.services.search_intent import extract_search_intent
 from backend.app.services.hybrid_search import retrieve_hybrid_candidates
@@ -68,15 +71,38 @@ async def search_menu_items(
               outcome="success" if intent else "failure")
     stage = time.monotonic()
     try:
+        scope = resolve_discovery_scope(session, user, cleaned_query, intent=intent)
         candidate_ids, search_mode, rrf_scores, keyword_ids, semantic_ids = retrieve_hybrid_candidates(
-            session, cleaned_query, intent, request_id=request_id
+            session,
+            cleaned_query,
+            intent,
+            request_id=request_id,
+            terms=scope["terms"],  # type: ignore[arg-type]
+            city=scope["city"],  # type: ignore[arg-type]
+            cuisine=scope["explicit_cuisine"],  # type: ignore[arg-type]
+            dietary_filter=scope["dietary_filter"],  # type: ignore[arg-type]
+            require_jain=bool(scope["require_jain"]),
+            maximum_price=scope["maximum_price"],  # type: ignore[arg-type]
+            minimum_rating=scope["minimum_rating"],  # type: ignore[arg-type]
+            spice_filter=scope["spice_filter"],  # type: ignore[arg-type]
+            skip_when_no_terms=True,
         )
         result = discover_menu_items(
-            session, user, cleaned_query, intent=intent,
+            session,
+            user,
+            cleaned_query,
+            intent=intent,
             candidate_dish_ids=candidate_ids if candidate_ids else None,
+            scope=scope,
         )
         if candidate_ids:
-            result.results.sort(key=lambda item: rrf_scores.get(item.dish.id, 0.0), reverse=True)
+            result.results.sort(
+                key=lambda item: (
+                    item.dish.id in keyword_ids,
+                    rrf_scores.get(item.dish.id, 0.0),
+                ),
+                reverse=True,
+            )
             result.results = [item.model_copy(update={
                 "relevance_score": rrf_scores.get(item.dish.id),
                 "keyword_match": item.dish.id in keyword_ids,
@@ -99,6 +125,30 @@ async def search_menu_items(
               phase="response_serialization", duration_ms=int((time.monotonic()-started)*1000),
               outcome="success")
     return result
+
+
+@router.get("/restaurants/search", response_model=RestaurantDiscoveryRead)
+async def search_restaurants_natural(
+    request: Request,
+    query: str = Query(min_length=1, max_length=200),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> RestaurantDiscoveryRead:
+    rate_limiter.check(request, "search", get_settings().rate_limit_search_per_minute)
+    cleaned_query = query.strip()
+    if not cleaned_query:
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail="query must not be blank",
+        )
+    request_id = current_request_id() or "unassigned"
+    intent = await extract_search_intent(cleaned_query, request_id=request_id)
+    try:
+        return discover_restaurants_by_query(session, user, cleaned_query, intent=intent)
+    except Exception:
+        log_event(logger, logging.WARNING, "restaurant_search_failed", component="search",
+                  phase="database_search", category="database", outcome="failure")
+        raise HTTPException(status_code=503, detail="Restaurant search is temporarily unavailable") from None
 
 
 def _validate_destination(
@@ -148,6 +198,7 @@ def search_restaurants(
     jain_friendly: bool | None = None,
     destination_latitude: Coordinate = None,
     destination_longitude: Longitude = None,
+    only_orderable: bool = False,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
@@ -171,6 +222,7 @@ def search_restaurants(
         jain_friendly=jain_friendly,
         destination_latitude=destination_latitude,
         destination_longitude=destination_longitude,
+        only_orderable=only_orderable,
         limit=limit,
         offset=offset,
     )

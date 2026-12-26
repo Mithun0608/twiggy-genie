@@ -1,20 +1,27 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type FavoriteDish, type FavoriteRestaurant, type FavoritesResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type RecommendationFeedbackAction, type RecommendationFeedbackEntry, type RecommendationFeedbackResponse, type RecommendationResponse, type Restaurant } from "./lib/api";
-import { discoveryMessage } from "./lib/discovery-message.mjs";
+import { api, ApiError, getToken, money, type Account, type Cart, type Dish, type DishDiscoveryResponse, type FavoriteDish, type FavoriteRestaurant, type FavoritesResponse, type GenieReply, type LLMConfig, type LLMProvider, type Order, type Preview, type RecommendationFeedbackAction, type RecommendationFeedbackEntry, type RecommendationFeedbackResponse, type RecommendationResponse, type Restaurant, type RestaurantDiscoveryResponse } from "./lib/api";
+import { discoveryMessage, restaurantDiscoveryMessage } from "./lib/discovery-message.mjs";
 
 type View = "chat" | "profile" | "orders" | "tracking";
 type ChatMessage = { role: "user" | "assistant"; content: string; time: string; trace?: GenieReply["trace"]; preview?: Preview | null; orderId?: string | null; llm_provider?: string | null; llm_model?: string | null };
 type Conversation = { id: string; title: string; updated: string };
 
+function isRestaurantDiscoveryRequest(message: string): boolean {
+  const value = message.toLowerCase();
+  if (/\b(add|order|buy|checkout|place|confirm|track|cancel|remove|delete|increase|decrease|update)\b/.test(value)) return false;
+  return /\b(restaurant|restaurants|restorent|restraunt|resturant|restro|restros|eatery|eateries|places? to eat)\b/.test(value);
+}
+
 function isDiscoveryRequest(message: string): boolean {
   const value = message.toLowerCase();
   if (/\b(add|order|buy|checkout|place|confirm|track|cancel|remove|delete|increase|decrease|update)\b/.test(value)) return false;
-  return /\b(find|show|search|recommend|suggest|give me|looking for|something|any|available|under|below|less than|at most|up to|within|spicy|hot|mild|veg|vegetarian|jain|fish curry|chicken curry|biryani|fried rice|paneer|dosa|idli|momos|noodles|pizza|burger|kebab|tikka|samosa|chaat|paratha|naan|pasta|salad|dal|curry)\b/.test(value);
+  if (isRestaurantDiscoveryRequest(message)) return true;
+  return /\b(find|show|search|recommend|suggest|give me|looking for|something|any|available|under|below|less than|at most|up to|within|arriving|rated|rating|without|no |spicy|hot|mild|veg|vegetarian|jain|eggetarian|food|meal|fish curry|chicken curry|biryani|fried rice|paneer|dosa|idli|momos|noodles|pizza|burger|kebab|tikka|samosa|chaat|paratha|naan|pasta|salad|dal|curry)\b/.test(value);
 }
 
 function newConversationId(): string {
@@ -125,7 +132,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
         const restaurant = found[0];
         setSelectedRestaurant(restaurant.id);
         const menu = await api<{ dishes: Dish[] }>(`/api/restaurants/${restaurant.id}/menu`, auth);
-        setDishes(menu.dishes.filter((dish) => dish.is_available && dish.orderable).slice(0, 3));
+        setDishes(menu.dishes.filter((dish) => dish.is_available && dish.orderable).slice(0, 6));
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Restaurant discovery failed.");
@@ -246,6 +253,33 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     const withUser = [...messages, userMessage];
     persistMessages(withUser);
     try {
+      if (isRestaurantDiscoveryRequest(text)) {
+        const discovery = await api<RestaurantDiscoveryResponse>(
+          `/api/restaurants/search?query=${encodeURIComponent(text)}`,
+          token,
+        );
+        setRestaurants(discovery.results);
+        if (discovery.results.length > 0) {
+          const first = discovery.results[0];
+          setSelectedRestaurant(first.id);
+          try {
+            const menu = await api<{ dishes: Dish[] }>(`/api/restaurants/${first.id}/menu`, token);
+            setDishes(menu.dishes.filter((dish) => dish.is_available && dish.orderable).slice(0, 6));
+          } catch {
+            setDishes([]);
+          }
+        } else {
+          setSelectedRestaurant("");
+          setDishes([]);
+        }
+        const assistantMessage: ChatMessage = {
+          role: "assistant",
+          content: restaurantDiscoveryMessage(discovery),
+          time: new Date().toISOString(),
+        };
+        persistMessages([...withUser, assistantMessage]);
+        return;
+      }
       if (isDiscoveryRequest(text)) {
         const discovery = await api<DishDiscoveryResponse>(
           `/api/dishes/search?query=${encodeURIComponent(text)}`,
@@ -405,7 +439,7 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
     setSelectedRestaurant(restaurant.id);
     try {
       const menu = await api<{ dishes: Dish[] }>(`/api/restaurants/${restaurant.id}/menu`, token);
-      setDishes(menu.dishes.filter((dish) => dish.is_available && dish.orderable).slice(0, 3));
+      setDishes(menu.dishes.filter((dish) => dish.is_available && dish.orderable).slice(0, 6));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't load this menu.");
     }
@@ -617,6 +651,10 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
 
   const orderForTrack = useMemo(() => trackedOrder || orders.find((item) => item.id === orderId) || null, [trackedOrder, orders, orderId]);
 
+  const catalogHeading = restaurants.some((item) => item.source_type === "synthetic") || dishes.some((item) => item.source_type === "synthetic")
+    ? "Restaurants in your development catalog"
+    : "Dishes around you";
+
   if (loading) return <div className="app-loading"><span className="spinner" /> Preparing your tableâ€¦</div>;
   if (!token || !account) return <main className="welcome-screen"><Logo /><div className="welcome-card"><div className="welcome-illustration">ðŸœ</div><span className="eyebrow">MEET YOUR FOOD COMPANION</span><h1>Good food finds<br />its way to you.</h1><p>Chat naturally, explore real menus, and stay in control at checkout.</p><div className="welcome-actions"><Link className="button button-primary" href="/signup">Create account <Icon name="arrow" size={18} /></Link><Link className="button button-quiet" href="/login">Sign in</Link></div><small>Menus and prices come from your connected Twiggy Genie backend.</small></div></main>;
 
@@ -643,8 +681,8 @@ export function AppShell({ view, orderId }: { view: View; orderId?: string }) {
               <h2>Tell me what sounds<br />good today.</h2>
               <p>Share a craving, your budget, or ingredients to avoid. Iâ€™ll look at real menus around {account.profile.city || "you"}.</p>
               <div className="prompt-grid">{["Something spicy under â‚¹300", "Comfort food, vegetarian", "A quick lunch with no peanuts"].map((prompt) => <button key={prompt} className="prompt-card" onClick={() => setDraft(prompt)}><span>âœ§</span>{prompt}<Icon name="arrow" size={16} /></button>)}</div>
-            </div> : <div className="message-feed">{messages.map((message, index) => { const content = revealing?.time === message.time ? revealing.content : message.content; return <article key={`${message.time}-${index}`} className={`message-row ${message.role}`}><div className="message-avatar">{message.role === "assistant" ? <span className="mini-genie">âœ³</span> : (account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{message.role === "assistant" ? "Genie" : "You"}</strong>{message.role === "assistant" && message.llm_provider && <small className="message-model">{message.llm_provider} Â· {message.llm_model}</small>}<span>{new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div><div className="message-text">{content.split("\n").map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}{revealing?.time === message.time && <span className="stream-caret" aria-label="Genie is responding" />}</div>{message.trace && message.trace.length > 0 && <details className="trace-panel"><summary><span className="trace-pulse" /> {message.trace.length} backend tool calls <span>View trace</span></summary><div className="trace-list">{message.trace.map((trace, traceIndex) => <div key={`${trace.tool}-${traceIndex}`}><span className="trace-index">0{traceIndex + 1}</span><div><strong>{trace.tool}</strong><small>{trace.result}</small></div><span className="trace-done">âœ“</span></div>)}</div></details>}{message.orderId && <Link className="inline-order-link" href={`/tracking/${message.orderId}`}>Track order <Icon name="arrow" size={15} /></Link>}</div></article>; })}{busy && !revealing && <div className="thinking-row"><span className="mini-genie">âœ³</span><div><strong>Genie is thinking</strong><span className="thinking-dots"><i /><i /><i /></span></div></div>}<div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
-            {messages.length > 0 && <div className="chat-catalog"><div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>Real dishes around you</h3></div><span className="live-tag"><i /> LIVE MENU</span></div><RestaurantCards restaurants={restaurants.slice(0, 3)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
+            </div> : <div className="message-feed">{messages.map((message, index) => { const content = revealing?.time === message.time ? revealing.content : message.content; return <article key={`${message.time}-${index}`} className={`message-row ${message.role}`}><div className="message-avatar">{message.role === "assistant" ? <span className="mini-genie">âœ³</span> : (account.profile.full_name || account.email).slice(0, 1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{message.role === "assistant" ? "Genie" : "You"}</strong>{message.role === "assistant" && message.llm_provider && <small className="message-model">{message.llm_provider} Â· {message.llm_model}</small>}<span>{new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div><div className="message-text">{content.split("\n").map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}{revealing?.time === message.time && <span className="stream-caret" aria-label="Genie is responding" />}</div>{message.trace && message.trace.length > 0 && <details className="trace-panel"><summary><span className="trace-pulse" /> {message.trace.length} backend tool calls <span>View trace</span></summary><div className="trace-list">{message.trace.map((trace, traceIndex) => <div key={`${trace.tool}-${traceIndex}`}><span className="trace-index">0{traceIndex + 1}</span><div><strong>{trace.tool}</strong><small>{trace.result}</small></div><span className="trace-done">âœ“</span></div>)}</div></details>}{message.orderId && <Link className="inline-order-link" href={`/tracking/${message.orderId}`}>Track order <Icon name="arrow" size={15} /></Link>}</div></article>; })}{busy && !revealing && <div className="thinking-row"><span className="mini-genie">âœ³</span><div><strong>Genie is thinking</strong><span className="thinking-dots"><i /><i /><i /></span></div></div>}<div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>{catalogHeading}</h3></div><span className="live-tag"><i /> DEVELOPMENT CATALOG</span></div><RestaurantCards restaurants={restaurants.slice(0, 6)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
+            {messages.length > 0 && <div className="chat-catalog"><div className="recommendations-heading"><div><span className="eyebrow">FROM THE MENU</span><h3>{catalogHeading}</h3></div><span className="live-tag"><i /> DEVELOPMENT CATALOG</span></div><RestaurantCards restaurants={restaurants.slice(0, 6)} dishes={dishes} onAdd={addDish} onSelect={(restaurant) => void selectRestaurant(restaurant)} selectedRestaurant={selectedRestaurant} /></div>}
             <RecommendationSection response={recommendations} state={recommendationsState} onAdd={addDish} favoriteDishes={favoriteDishes} favoriteRestaurants={favoriteRestaurants} feedbackEntries={feedbackEntries} favoritePending={favoritePending} feedbackPending={feedbackPending} onToggleDishFavorite={toggleDishFavorite} onToggleRestaurantFavorite={toggleRestaurantFavorite} onFeedback={updateRecommendationFeedback} />
             <form className="composer" onSubmit={(event) => void sendChat(event)}><div className="composer-top"><span><Icon name="spark" size={15} /> Genie can help with cravings, changes, and tracking</span><span>â†µ Send</span></div><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Tell Genie what youâ€™re in the mood forâ€¦" rows={2} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendChat(); } }} /><div className="composer-bottom"><span>Diet-aware Â· Real menu prices Â· Approval required</span><button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send message"><Icon name="send" size={18} /></button></div></form>
           </section>
@@ -741,7 +779,7 @@ function DestinationFields({ latitude, longitude, setLatitude, setLongitude, loc
 }
 
 function CartPanel({ cart, addresses, preview, previewAddress, setPreviewAddress, busy, budgetApproved, setBudgetApproved, onQuantity, onPreview, onApprove, onDismissPreview, onClose }: { cart: Cart | null; addresses: Account["profile"]["addresses"]; preview: Preview | null; previewAddress: string; setPreviewAddress: (id: string) => void; busy: boolean; budgetApproved: boolean; setBudgetApproved: (value: boolean) => void; onQuantity: (id: string, quantity: number) => void; onPreview: () => void; onApprove: () => void; onDismissPreview: () => void; onClose: () => void }) {
-  return <div className="cart-panel"><div className="cart-heading"><div><span className="eyebrow">YOUR ORDER</span><h2>Cart <span>{cart?.items.length || 0}</span></h2></div><button className="cart-close" onClick={onClose} aria-label="Close cart"><Icon name="close" /></button><span className="secure-label">ðŸ”’ SECURE CHECKOUT</span></div>{cart?.items.length ? <><div className="cart-lines">{cart.items.map((item) => <div className="cart-line" key={item.id}><FoodImage name={item.dish.name} src={item.dish.image_url} className="food-thumb" alt="" /><div className="cart-line-main"><strong>{item.dish.name}</strong><small>{item.dish.cuisine}</small><div className="quantity-control"><button onClick={() => onQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.dish.name}`}>âˆ’</button><span>{item.quantity}</span><button onClick={() => onQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.dish.name}`}>+</button></div></div><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-address-select"><label htmlFor="cart-address">Deliver to</label><select id="cart-address" value={previewAddress} onChange={(event) => setPreviewAddress(event.target.value)}><option value="">Choose saved address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} Â· {address.city}</option>)}</select></div><div className="cart-breakdown"><div><span>Subtotal</span><span>{money(cart.subtotal)}</span></div><div><span>Delivery fee</span><span>{money(cart.delivery_fee)}</span></div><div className="cart-total"><strong>Total</strong><strong>{money(cart.total)}</strong></div></div>{preview ? <div className="preview-card"><button className="preview-close" onClick={onDismissPreview} aria-label="Dismiss preview"><Icon name="close" size={16} /></button><span className="eyebrow">ORDER PREVIEW Â· REAL BACKEND</span><h3>Review before placing</h3><p>Delivering to {preview.delivery_address.label} Â· ETA {preview.items[0]?.estimated_delivery.total_eta_minutes ?? "â€”"} min</p><div className="preview-lines">{preview.items.map((item) => <div key={item.cart_item_id}><span>{item.dish_name} Ã— {item.quantity}</span><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-total preview-total"><strong>Total</strong><strong>{money(preview.total)}</strong></div>{preview.requires_budget_approval && <label className="approval-check"><input type="checkbox" checked={budgetApproved} onChange={(event) => setBudgetApproved(event.target.checked)} />I explicitly approve a total above â‚¹{Number(preview.budget_approval_threshold).toLocaleString("en-IN")}.</label>}<button className="button button-primary full-button" disabled={busy || (preview.requires_budget_approval && !budgetApproved)} onClick={onApprove}>{busy ? "Placing orderâ€¦" : "Yes, place this order"}<Icon name="arrow" size={17} /></button><small className="approval-note">This action places the exact preview shown above.</small></div> : <button className="button button-primary full-button preview-button" onClick={onPreview} disabled={busy}>{busy ? "Preparing previewâ€¦" : "Preview order"}<Icon name="arrow" size={17} /></button>}<p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p></> : <div className="empty-cart"><div className="empty-bag"><Icon name="bag" size={26} /></div><h3>Your cart is waiting</h3><p>Choose something from the real menu and itâ€™ll appear here.</p><div className="empty-cart-note"><Icon name="spark" size={16} /> Your total updates as you add dishes.</div></div>}{cart?.items.length && !preview ? <p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p> : null}</div>;
+  return <div className="cart-panel"><div className="cart-heading"><div><span className="eyebrow">YOUR ORDER</span><h2>Cart <span>{cart?.items.length || 0}</span></h2></div><button className="cart-close" onClick={onClose} aria-label="Close cart"><Icon name="close" /></button><span className="secure-label">ðŸ”’ SECURE CHECKOUT</span></div>{cart?.items.length ? <><div className="cart-lines">{cart.items.map((item) => <div className="cart-line" key={item.id}><FoodImage name={item.dish.name} src={item.dish.image_url} className="food-thumb" alt="" /><div className="cart-line-main"><strong>{item.dish.name}</strong><small>{item.dish.cuisine}</small><div className="quantity-control"><button onClick={() => onQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.dish.name}`}>âˆ’</button><span>{item.quantity}</span><button onClick={() => onQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.dish.name}`}>+</button></div></div><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-address-select"><label htmlFor="cart-address">Deliver to</label><select id="cart-address" value={previewAddress} onChange={(event) => setPreviewAddress(event.target.value)}><option value="">Choose saved address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} Â· {address.city}</option>)}</select></div><div className="cart-breakdown"><div><span>Subtotal</span><span>{money(cart.subtotal)}</span></div><div><span>Delivery fee</span><span>{money(cart.delivery_fee)}</span></div><div className="cart-total"><strong>Total</strong><strong>{money(cart.total)}</strong></div></div>{preview ? <div className="preview-card"><button className="preview-close" onClick={onDismissPreview} aria-label="Dismiss preview"><Icon name="close" size={16} /></button><span className="eyebrow">ORDER PREVIEW Â· REAL BACKEND</span><h3>Review before placing</h3><p>Delivering to {preview.delivery_address.label} Â· ETA {preview.items[0]?.estimated_delivery.total_eta_minutes ?? "â€”"} min</p><div className="preview-lines">{preview.items.map((item) => <div key={item.cart_item_id}><span>{item.dish_name} Ã— {item.quantity}</span><b>{money(item.subtotal)}</b></div>)}</div><div className="cart-total preview-total"><strong>Total</strong><strong>{money(preview.total)}</strong></div>{preview.requires_budget_approval && <label className="approval-check"><input type="checkbox" checked={budgetApproved} onChange={(event) => setBudgetApproved(event.target.checked)} />I explicitly approve a total above â‚¹{Number(preview.budget_approval_threshold).toLocaleString("en-IN")}.</label>}<button className="button button-primary full-button" disabled={busy || (preview.requires_budget_approval && !budgetApproved)} onClick={onApprove}>{busy ? "Placing orderâ€¦" : "Yes, place this order"}<Icon name="arrow" size={17} /></button><small className="approval-note">This action places the exact preview shown above.</small></div> : <button className="button button-primary full-button preview-button" onClick={onPreview} disabled={busy}>{busy ? "Preparing previewâ€¦" : "Preview order"}<Icon name="arrow" size={17} /></button>}<p className="cart-reassure"><Icon name="leaf" size={15} /> Restrictions are rechecked before an order is placed.</p></> : <div className="empty-cart"><div className="empty-bag"><Icon name="bag" size={26} /></div><h3>Your cart is waiting</h3><p>Choose something from the real menu and itâ€™ll appear here.</p><div className="empty-cart-note"><Icon name="spark" size={16} /> Your total updates as you add dishes.</div></div>}</div>;
 }
 
 function OrderCard({ order }: { order: Order }) {

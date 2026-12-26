@@ -291,3 +291,18 @@ def test_genie_rejection_clears_preview_without_placing_order():
         assert gateway.placed == []
 
     asyncio.run(run())
+
+
+def test_deterministic_genie_intent_fallback_parses_order_and_track():
+    from backend.agent.graph.genie import _deterministic_genie_intent
+
+    order_intent = _deterministic_genie_intent("Order a chicken biryani under 300", {})
+    assert order_intent.action == "order"
+    assert order_intent.food_query == "chicken biryani"
+    assert order_intent.budget == Decimal("300")
+
+    track_intent = _deterministic_genie_intent("Where is my order?", {})
+    assert track_intent.action == "track"
+
+    approve_intent = _deterministic_genie_intent("yes place it", {"awaiting_approval": True})
+    assert approve_intent.action == "approve"

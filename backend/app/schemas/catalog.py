@@ -246,3 +246,14 @@ class DishDiscoveryRead(BaseModel):
     conflict: str | None = None
     search_mode: Literal["keyword", "semantic", "hybrid"] | None = None
     results: list[DishDiscoveryItem]
+
+
+class RestaurantDiscoveryRead(BaseModel):
+    query: str
+    city_filter: str | None = None
+    cuisine_filter: str | None = None
+    minimum_rating: Decimal | None = None
+    maximum_delivery_minutes: int | None = None
+    needs_location: bool = False
+    explanation: str | None = None
+    results: list[RestaurantSearchRead]

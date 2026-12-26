@@ -27,6 +27,7 @@ export type Account = {
 };
 
 export type Restaurant = {
+  source_type?: "official" | "synthetic";
   image_url?: string | null;
   image_source?: string | null;
   image_category?: string | null;
@@ -48,6 +49,7 @@ export type Restaurant = {
 };
 
 export type Dish = {
+  source_type?: "official" | "synthetic";
   image_url?: string | null;
   image_source?: string | null;
   image_category?: string | null;
@@ -80,6 +82,17 @@ export type DishDiscoveryResponse = {
   explanation?: string | null;
   conflict?: string | boolean | null;
   results: Array<{ restaurant: Restaurant; dish: Dish }>;
+};
+
+export type RestaurantDiscoveryResponse = {
+  query: string;
+  city_filter?: string | null;
+  cuisine_filter?: string | null;
+  minimum_rating?: string | number | null;
+  maximum_delivery_minutes?: number | null;
+  needs_location: boolean;
+  explanation?: string | null;
+  results: Restaurant[];
 };
 
 export type Recommendation = {

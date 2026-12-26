@@ -4,6 +4,8 @@ from functools import lru_cache
 import hashlib
 import logging
 import os
+from pathlib import Path
+import threading
 from typing import Sequence
 
 from backend.app.core.config import get_settings
@@ -11,6 +13,7 @@ from backend.app.core.observability import log_event
 
 logger = logging.getLogger(__name__)
 EMBEDDING_DIMENSION = 384
+_MODEL_LOAD_LOCK = threading.Lock()
 
 
 def dish_embedding_text(dish, restaurant) -> str:
@@ -37,12 +40,39 @@ def content_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _has_local_model_cache(cache_path: str, model_name: str) -> bool:
+    hub_name = f"models--{model_name.replace('/', '--')}"
+    snapshots_dir = Path(cache_path) / "hub" / hub_name / "snapshots"
+    return snapshots_dir.is_dir() and any(snapshots_dir.iterdir())
+
+
 @lru_cache(maxsize=2)
 def _load_model(model_name: str):
     settings = get_settings()
-    os.environ.setdefault("HF_HOME", settings.embedding_cache_path)
-    from sentence_transformers import SentenceTransformer
-    return SentenceTransformer(model_name, device="cpu")
+    with _MODEL_LOAD_LOCK:
+        os.environ.setdefault("HF_HOME", settings.embedding_cache_path)
+        local_cached = _has_local_model_cache(settings.embedding_cache_path, model_name)
+        from sentence_transformers import SentenceTransformer
+
+        if local_cached:
+            try:
+                return SentenceTransformer(model_name, device="cpu", local_files_only=True)
+            except Exception:
+                pass
+        return SentenceTransformer(model_name, device="cpu")
+
+
+def warmup_embedding_model() -> bool:
+    """Preload the embedding model so the first semantic search has no cold-start delay."""
+    settings = get_settings()
+    if not settings.semantic_embeddings_enabled:
+        return False
+    try:
+        _load_model(settings.embedding_model_name)
+        return True
+    except Exception:
+        log_event(logger, logging.WARNING, "embedding_warmup_failed", component="embeddings", category="other")
+        return False
 
 
 def encode_texts(texts: Sequence[str], *, model=None, batch_size: int | None = None) -> list[list[float]]:

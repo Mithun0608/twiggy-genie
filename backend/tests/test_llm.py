@@ -105,3 +105,46 @@ def test_provider_test_rejects_malformed_structured_result(monkeypatch):
     )
     with pytest.raises(ValueError):
         asyncio.run(provider_manager.test_provider("groq", settings))
+
+
+def test_groq_tool_use_failed_400_recovers_via_json_mode_or_raw():
+    class GroqLikeModel:
+        def __init__(self):
+            self.methods = []
+
+        def with_structured_output(self, schema, *, method="function_calling"):
+            self.methods.append(method)
+            outer = self
+
+            class Runnable:
+                async def ainvoke(self, _messages):
+                    if method == "function_calling":
+                        err = RuntimeError("tool_use_failed")
+                        err.status_code = 400
+                        raise err
+                    return {"dish": "biryani", "needs_location": False}
+
+            return Runnable()
+
+        async def ainvoke(self, _messages):
+            return '{"dish":"biryani"}'
+
+    from backend.app.schemas.search_intent import SearchIntent
+
+    model = GroqLikeModel()
+    result = asyncio.run(
+        provider_manager._invoke_structured(
+            model, "groq", SearchIntent, [("human", "biryani")], 2.0
+        )
+    )
+    assert isinstance(result, SearchIntent)
+    assert result.dish == "biryani"
+    assert model.methods[0] == "json_mode"
+
+
+def test_gemini_schema_strips_additional_properties():
+    from backend.app.schemas.search_intent import SearchIntent
+
+    stripped = provider_manager._schema_json(SearchIntent)
+    assert stripped is not None
+    assert "additionalProperties" not in stripped

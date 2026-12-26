@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
     database_pool_recycle_seconds: int = Field(default=1800, ge=60, le=86400)
     database_connect_timeout_seconds: int = Field(default=5, ge=1, le=60)
-    search_intent_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+    search_intent_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     search_database_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     semantic_embeddings_enabled: bool = True
     embedding_model_name: str = "BAAI/bge-small-en-v1.5"

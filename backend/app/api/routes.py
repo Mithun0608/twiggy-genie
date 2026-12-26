@@ -4,14 +4,15 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError, TimeoutError as SQLAlchemyTimeoutError
 from starlette.responses import JSONResponse
 
-from backend.app.core.database import get_session_factory
-from backend.app.core.database import get_engine
+from backend.app.core import database
+from backend.app.core.database import get_engine, get_session_factory
 from backend.app.core.observability import current_request_id, log_event, metrics
 from backend.app.llm.provider_manager import available_providers
 from backend.app.api.auth import get_current_user
 from backend.app.models import User
 
 router = APIRouter()
+_ORIGINAL_SESSION_FACTORY = get_session_factory
 
 
 @router.get("/health", tags=["health"])
@@ -26,7 +27,12 @@ def liveness() -> dict[str, str]:
 
 def database_is_available() -> bool:
     try:
-        with get_session_factory()() as session:
+        factory_fn = (
+            get_session_factory
+            if get_session_factory is not _ORIGINAL_SESSION_FACTORY
+            else database.get_session_factory
+        )
+        with factory_fn()() as session:
             session.execute(text("SELECT 1"))
         return True
     except (SQLAlchemyError, SQLAlchemyTimeoutError) as error:
@@ -39,7 +45,7 @@ def database_is_available() -> bool:
 
 def database_pool_status() -> dict[str, int] | None:
     try:
-        pool = get_engine().pool
+        pool = database.get_engine().pool
         status = {}
         for key, method_name in (("size", "size"), ("checked_out", "checkedout"),
                                  ("checked_in", "checkedin"), ("overflow", "overflow")):
